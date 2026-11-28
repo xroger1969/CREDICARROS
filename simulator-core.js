@@ -475,6 +475,31 @@ const API_BASE = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.ho
     document.getElementById('prazoMinus').addEventListener('click', () => stepPrazo(-1));
     document.getElementById('prazoPlus').addEventListener('click', () => stepPrazo(1));
     window.addEventListener('pagehide', cancelPending);
+
+    // Preencher campos quando o cliente chega da ficha de uma viatura.
+    // Aceitar apenas valores numéricos limitados; nunca incluir dados pessoais.
+    function prefillFromCatalogue() {
+      const params = new URLSearchParams(window.location.search);
+      if (!params.has('pvp')) return;
+      const numberParam = (name, min, max) => {
+        const raw = params.get(name);
+        if (!raw || !/^\\d+(?:\\.\\d{1,2})?$/.test(raw)) return null;
+        const value = Number(raw);
+        return Number.isFinite(value) && value >= min && value <= max ? value : null;
+      };
+      const vehiclePrice = numberParam('pvp', 1, 10000000);
+      if (vehiclePrice === null) return;
+      pvp.value = String(vehiclePrice);
+      const initialPayment = numberParam('entrada', 0, vehiclePrice);
+      if (initialPayment !== null) entrada.value = String(initialPayment);
+      const term = numberParam('prazo', 24, 120);
+      if (term !== null && Number.isInteger(term) && term % 6 === 0) prazo.value = String(term);
+      const year = numberParam('ano', 1900, ANO_ATUAL);
+      if (year !== null && Number.isInteger(year)) anoViatura.value = String(year);
+      if (params.get('tipo') === 'new') tipoViatura.value = 'new';
+      if (params.get('tipo') === 'used') tipoViatura.value = 'used';
+    }
+    prefillFromCatalogue();
     renderInputs();
     syncLeadButton();
     loadConfiguration();
