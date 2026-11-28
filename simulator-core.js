@@ -483,7 +483,7 @@ const API_BASE = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.ho
       if (!params.has('pvp')) return;
       const numberParam = (name, min, max) => {
         const raw = params.get(name);
-        if (!raw || !/^\\d+(?:\\.\\d{1,2})?$/.test(raw)) return null;
+        if (!raw || !/^\d+(?:\.\d{1,2})?$/.test(raw)) return null;
         const value = Number(raw);
         return Number.isFinite(value) && value >= min && value <= max ? value : null;
       };
