@@ -48,3 +48,21 @@ body.sheet-open .mobile-dock{display:none!important}
   .documents-open{min-height:74px}
 }
 @media(max-width:340px){.documents-item-head{flex-wrap:wrap}.documents-picker{width:100%}}
+
+/* Document action: prominent on the quote, available from the mobile dock. */
+.documents-open{min-height:80px;background:linear-gradient(135deg,#fff,#edf5ff);border-color:#9fc6ff}
+.documents-open:hover{border-color:#2679f3}
+.documents-open strong{color:#103b82}
+.documents-open>span:last-child{font-size:23px;color:#0753c5}
+.documents-package{background:#e8f2ff;border-color:#94bcf9;color:#0b4ca9}
+.contact-documents{width:100%;margin-top:10px}
+.dock-documents{display:none}
+@media(max-width:819px){
+  .mobile-dock{gap:9px}
+  .mobile-dock .dock-btn{flex:0 0 auto;padding-inline:14px;font-size:14px}
+  .dock-documents{display:grid;place-items:center;flex:0 0 48px;min-height:48px;border:1px solid #b5d2f7;border-radius:16px;background:#fff;color:#0753c5;cursor:pointer}
+  .dock-documents svg{width:24px;height:24px}
+  .dock-documents:focus-visible{outline:3px solid #0865f5;outline-offset:2px}
+  .dock-amount strong{font-size:clamp(18px,5.5vw,24px)}
+}
+@media(max-width:365px){.mobile-dock{gap:7px;padding-inline:12px}.mobile-dock .dock-btn{padding-inline:11px}}

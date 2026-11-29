@@ -4,14 +4,32 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#deefff" />
-  <meta name="simulador-version" content="2026-11-29-documents" />
+  <meta name="simulador-version" content="2026-11-29-social-documents-v2" />
   <meta name="description" content="Simule o financiamento do seu próximo automóvel. Escolha o montante, ajuste o prazo e consulte a mensalidade estimada." />
   <title>CREDICARROS · Simulador de crédito auto</title>
+  <link rel="canonical" href="https://xroger1969.github.io/CREDICARROS/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="pt_PT" />
+  <meta property="og:site_name" content="CREDICARROS" />
+  <meta property="og:title" content="CREDICARROS — Simulador de crédito auto" />
+  <meta property="og:description" content="Simule o montante, o prazo e a mensalidade do seu automóvel. Simulação indicativa, sujeita a análise e aprovação." />
+  <meta property="og:url" content="https://xroger1969.github.io/CREDICARROS/" />
+  <meta property="og:image" content="https://xroger1969.github.io/CREDICARROS/credicarros-social.png" />
+  <meta property="og:image:secure_url" content="https://xroger1969.github.io/CREDICARROS/credicarros-social.png" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="600" />
+  <meta property="og:image:height" content="315" />
+  <meta property="og:image:alt" content="CREDICARROS — Simule o seu crédito auto. Montante, prazo e mensalidade." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="CREDICARROS — Simulador de crédito auto" />
+  <meta name="twitter:description" content="Simulação indicativa de financiamento automóvel." />
+  <meta name="twitter:image" content="https://xroger1969.github.io/CREDICARROS/credicarros-social.png" />
   <link rel="stylesheet" href="./simulator-ui.css?v=20261120g2" />
-  <link rel="stylesheet" href="./simulator-documents.css?v=20261129" />
+  <link rel="stylesheet" href="./simulator-documents.css?v=20261129v2" />
   <script src="./simulator-core.js?v=20261128-prefill" defer></script>
   <script src="./simulator-ui.js?v=20261120g2" defer></script>
-  <script src="./simulator-documents.js?v=20261129" defer></script>
+  <script src="./simulator-package.js?v=20261129v2" defer></script>
+  <script src="./simulator-documents.js?v=20261129v2" defer></script>
 </head>
 <body>
   <div class="page">
@@ -44,8 +62,8 @@
         <section class="term-section" aria-labelledby="termHeading">
           <h2 id="termHeading">Escolha o prazo</h2>
           <div class="term-presets" role="group" aria-label="Prazos mais usados">
-            <button type="button" class="term-preset" data-months="48" aria-label="48 meses" aria-pressed="false" disabled><strong>48</strong><span>meses</span></button>
             <button type="button" class="term-preset" data-months="60" aria-label="60 meses" aria-pressed="false" disabled><strong>60</strong><span>meses</span></button>
+            <button type="button" class="term-preset" data-months="72" aria-label="72 meses" aria-pressed="false" disabled><strong>72</strong><span>meses</span></button>
             <button type="button" class="term-preset" data-months="84" aria-label="84 meses" aria-pressed="false" disabled><strong>84</strong><span>meses</span></button>
             <button type="button" class="term-preset" data-months="120" aria-label="120 meses" aria-pressed="true" disabled><strong>120</strong><span>meses</span></button>
           </div>
@@ -72,7 +90,7 @@
           <p class="quote-status" id="quoteStatus" data-state="loading" role="status" aria-live="polite">A carregar as condições…</p>
         </section>
         <button class="primary-btn" id="contactOpen" type="button" aria-haspopup="dialog" disabled>Pedir contacto <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-        <button class="documents-open" id="documentsOpen" type="button" aria-haspopup="dialog"><span class="documents-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg></span><span><strong>Enviar documentos</strong><small>Veja a lista e junte os ficheiros à simulação</small></span><span aria-hidden="true">→</span></button>
+        <button class="documents-open" id="documentsOpen" type="button" aria-haspopup="dialog"><span class="documents-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg></span><span><strong>Enviar documentos</strong><small>Consulte a lista e anexe os ficheiros à simulação</small></span><span aria-hidden="true">→</span></button>
         <details class="info-details quote-details">
           <summary>Condições da simulação</summary>
           <p>Simulação indicativa, sujeita a análise e aprovação. A proposta final confirma a prestação, as taxas, os encargos e as restantes condições do financiamento.</p>
@@ -84,7 +102,7 @@
     </main>
     <footer class="page-note">Simulação indicativa. Sujeita a análise e aprovação.</footer>
   </div>
-  <div class="mobile-dock" id="mobileDock" hidden aria-label="Resumo da prestação"><div class="dock-amount"><small id="dockLabel">Por mês</small><strong id="prestacaoLabel">—</strong></div><button type="button" class="dock-btn" id="dockContact" aria-haspopup="dialog" disabled>Contactar <span aria-hidden="true">→</span></button></div>
+  <div class="mobile-dock" id="mobileDock" hidden aria-label="Resumo da prestação"><div class="dock-amount"><small id="dockLabel">Por mês</small><strong id="prestacaoLabel">—</strong></div><button type="button" class="dock-btn" id="dockContact" aria-haspopup="dialog" disabled>Contactar <span aria-hidden="true">→</span></button><button type="button" id="dockDocuments" class="dock-documents" aria-haspopup="dialog" aria-label="Enviar documentos" title="Enviar documentos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h8"/></svg></button></div>
   <dialog class="contact-sheet" id="contactSheet" aria-labelledby="contactTitle">
     <div class="sheet-header"><h2 id="contactTitle">Fale com o Carlos</h2><button class="close-btn" id="contactClose" type="button" aria-label="Fechar formulário de contacto"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
     <p class="sheet-intro">Deixe o seu contacto para continuarmos.</p>
@@ -97,6 +115,7 @@
     </div>
     <p class="contact-quote-hint" id="contactQuoteHint" role="status"></p>
     <button class="primary-btn" id="leadBtn" type="button" disabled>Enviar pedido por WhatsApp</button>
+    <button class="documents-secondary contact-documents" id="contactDocuments" type="button" aria-haspopup="dialog">Enviar também os documentos</button>
   </dialog>
   <dialog class="contact-sheet documents-sheet" id="documentsSheet" aria-labelledby="documentsTitle">
     <div class="sheet-header"><div><p class="documents-kicker">PEDIDO DE FINANCIAMENTO</p><h2 id="documentsTitle">Os seus documentos</h2></div><button class="close-btn" id="documentsClose" type="button" aria-label="Fechar documentos">×</button></div>
@@ -112,7 +131,8 @@
     <p class="documents-note documents-privacy"><strong>Privacidade:</strong> os ficheiros são selecionados no seu dispositivo e não são enviados nem guardados neste site. Só serão partilhados quando escolher e confirmar o destinatário na aplicação de partilha. Confirme que é o consultor pretendido. Fechar esta janela limpa a seleção.</p>
     <button class="primary-btn documents-share" id="documentsShare" type="button" disabled>Partilhar simulação e documentos</button>
     <div id="documentsFallback" class="documents-fallback">
-      <p class="documents-note">Alternativa no computador: abra a conversa com o consultor, guarde o PDF e anexe-o juntamente com os documentos originais.</p>
+      <p class="documents-note">No computador, guarde a simulação e os anexos num único ZIP e anexe-o na conversa do consultor. O ZIP não é encriptado; proteja-o e elimine a cópia local quando deixar de precisar dela.</p>
+      <button class="documents-secondary documents-package" id="documentsPackage" type="button" disabled>Guardar simulação + documentos (.zip)</button>
       <button class="documents-secondary" id="documentsDownload" type="button" disabled>Guardar simulação em PDF</button>
       <button class="documents-secondary" id="documentsWhatsApp" type="button" disabled>Abrir WhatsApp do consultor</button>
     </div>

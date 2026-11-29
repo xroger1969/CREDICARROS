@@ -10,6 +10,9 @@
   const feedback = $('documentsFeedback');
   const share = $('documentsShare');
   const download = $('documentsDownload');
+  const packageBtn = $('documentsPackage');
+  let dialogVersion = 0;
+  let documentOpener = opener;
   const whatsApp = $('documentsWhatsApp');
   const refresh = $('documentsRefresh');
   const idConsent = $('documentsIdConsent');
@@ -22,7 +25,8 @@
     ['iban','Comprovativo de IBAN','Documento bancário que identifique o titular.'],
     ['income','Comprovativos de rendimentos','Os três últimos recibos de vencimento, ou equivalente.'],
     ['tax','Última declaração de IRS','Ou comprovativo/código de validação, quando aplicável.'],
-    ['address','Comprovativo de morada','Preferencialmente emitido nos últimos dois meses.'],
+    ['address','Comprovativo de morada','Por exemplo, fatura recente de água, luz ou telecomunicações.'],
+    ['vehicle','Documento Único Automóvel (se aplicável)','Documento da viatura, quando necessário.'],
     ['other','Outros documentos','Apenas se solicitados para esta análise.']
   ];
   const filesByCategory = new Map(categories.map(([id]) => [id, []]));
@@ -116,6 +120,7 @@
     const valid = sim.valida && (!identity || idConsent.checked) && !sharing;
     share.disabled = !valid;
     download.disabled = !sim.valida || sharing;
+    packageBtn.disabled = !valid || !allFiles().length;
     whatsApp.disabled = !valid;
     const count = allFiles().length;
     $('documentsCounter').textContent = count + (count===1?' ficheiro selecionado':' ficheiros selecionados') + (count?' · '+sizeLabel(totalBytes()):'');
@@ -179,8 +184,10 @@
     const sim=checkedSimulation();if(!sim||sharing)return;
     const bundle=[buildPDF(sim),...allFiles()];
     const data={files:bundle};
-    if (typeof navigator.share!=='function'||typeof navigator.canShare!=='function'||!navigator.canShare(data)) {
-      say('Este navegador não permite partilhar estes ficheiros em conjunto. Use as opções abaixo para guardar o PDF e anexar os documentos na conversa.');return;
+    let supported = false;
+    try { supported = typeof navigator.share === 'function' && typeof navigator.canShare === 'function' && navigator.canShare(data); } catch (_) {}
+    if (!supported) {
+      say('Este navegador não permite partilhar estes ficheiros em conjunto. Use a opção abaixo para guardar um ZIP com a simulação e os documentos e anexá-lo na conversa.');return;
     }
     sharing=true;sync();say('');
     try {
@@ -190,12 +197,38 @@
       say(e.name==='AbortError'?'Partilha cancelada. Os ficheiros continuam selecionados.':'Não foi possível abrir a partilha. Use as opções abaixo.');
     } finally {sharing=false;sync();}
   });
+  function saveFile(file) {
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('a');
+    a.href = url; a.download = file.name; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+  packageBtn.addEventListener('click', async () => {
+    const sim = checkedSimulation();
+    if (!sim || sharing || !allFiles().length) return;
+    const version = dialogVersion;
+    const selected = categories.flatMap(([id]) => filesByCategory.get(id).map((file,index) => ({id, file, index:index+1})));
+    const pdf = buildPDF(sim);
+    sharing = true; sync(); say('A preparar os ficheiros neste dispositivo…');
+    try {
+      const entries = [{name:pdf.name, bytes:new Uint8Array(await pdf.arrayBuffer())}];
+      for (const {id,file,index} of selected) {
+        const name = file.name.replace(/[\u0000-\u001f\u007f<>:"/\\|?*]/g,'_').slice(0,120) || 'documento';
+        entries.push({name:'documentos/'+id+'/'+index+'-'+name, bytes:new Uint8Array(await file.arrayBuffer())});
+      }
+      const zip = new File([window.CredicarrosArchive.build(entries)], 'CREDICARROS-simulacao-documentos.zip', {type:'application/zip'});
+      if (!sheet.open || version !== dialogVersion) return;
+      if (!current().valida) {say('A simulação expirou. Atualize os valores antes de guardar.');return;}
+      saveFile(zip);
+      say('ZIP preparado. Anexe este único ficheiro no WhatsApp do consultor. O site não envia os documentos automaticamente.');
+    } catch (e) {
+      if (sheet.open && version === dialogVersion) say('Não foi possível preparar o ZIP. Guarde o PDF e anexe os documentos originais.');
+    } finally {sharing=false;sync();}
+  });
   download.addEventListener('click',()=>{
     const sim=checkedSimulation(false);if(!sim)return;
     const file=buildPDF(sim);
-    const url=URL.createObjectURL(file);
-    const a=document.createElement('a');a.href=url;a.download=file.name;document.body.append(a);a.click();a.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),60000);
+    saveFile(file);
     say('PDF preparado. Anexe-o à conversa com os restantes documentos.');
   });
   whatsApp.addEventListener('click',()=>{
@@ -204,15 +237,28 @@
     window.open('https://wa.me/'+WHATSAPP_PHONE+'?text='+encodeURIComponent(message),'_blank','noopener,noreferrer');
     say('Na conversa do WhatsApp, adicione o PDF e os documentos pelo botão de anexos. O site não os envia automaticamente.');
   });
-  opener.addEventListener('click',()=>{
-    if(sheet.open)return;
-    say('');sheet.showModal();document.body.classList.add('sheet-open');sync();
+  function openDocuments(event) {
+    if (sheet.open || sharing) return;
+    documentOpener = event?.currentTarget || opener;
+    dialogVersion += 1;
+    say(''); sheet.showModal(); document.body.classList.add('sheet-open'); sync();
+  }
+  opener.addEventListener('click',openDocuments);
+  $('dockDocuments').addEventListener('click',openDocuments);
+  $('contactDocuments').addEventListener('click',() => {
+    if (sharing) return;
+    const contact = $('contactSheet');
+    if (!contact.open) return;
+    const customer = $('clienteNome').value.trim();
+    contact.addEventListener('close',()=>{openDocuments();nameInput.value=customer.slice(0,100);},{once:true});
+    contact.close();
   });
   $('documentsClose').addEventListener('click',()=>sheet.close());
   sheet.addEventListener('close',()=>{
+    dialogVersion += 1;
     filesByCategory.forEach((_,id)=>{filesByCategory.set(id,[]);renderFiles(id);});
     nameInput.value='';idConsent.checked=false;say('');
-    document.body.classList.remove('sheet-open');sync();opener.focus({preventScroll:true});
+    document.body.classList.remove('sheet-open');sync();(documentOpener.closest('[hidden]') ? opener : documentOpener).focus({preventScroll:true});
   });
   idConsent.addEventListener('change',sync);
   refresh.addEventListener('click',()=>{$('refreshBtn').click();sync();});
