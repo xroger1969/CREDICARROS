@@ -4,12 +4,14 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#deefff" />
-  <meta name="simulador-version" content="2026-11-20-blue-glass-neutral" />
+  <meta name="simulador-version" content="2026-11-29-documents" />
   <meta name="description" content="Simule o financiamento do seu próximo automóvel. Escolha o montante, ajuste o prazo e consulte a mensalidade estimada." />
   <title>CREDICARROS · Simulador de crédito auto</title>
   <link rel="stylesheet" href="./simulator-ui.css?v=20261120g2" />
+  <link rel="stylesheet" href="./simulator-documents.css?v=20261129" />
   <script src="./simulator-core.js?v=20261128-prefill" defer></script>
   <script src="./simulator-ui.js?v=20261120g2" defer></script>
+  <script src="./simulator-documents.js?v=20261129" defer></script>
 </head>
 <body>
   <div class="page">
@@ -61,6 +63,7 @@
         <section class="quote-card" id="summaryCard" aria-busy="true">
           <div class="quote-heading"><h2>A sua mensalidade</h2><button type="button" class="icon-btn" id="refreshBtn" aria-label="Atualizar simulação" title="Atualizar simulação" disabled><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.2 8a7.5 7.5 0 0 1 12.3-3L20 8M4 16l2.5 3A7.5 7.5 0 0 0 18.8 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
           <div class="payment-line"><strong id="prestacaoResumo">—</strong><span>/mês</span></div>
+          <p class="quote-context" id="quoteContext" aria-live="polite"></p>
           <div class="summary-metrics">
             <div class="summary-metric"><span>TAN</span><strong id="tanResumo">—</strong></div>
             <div class="summary-metric"><span>TAEG</span><strong id="taegResumo">—</strong></div>
@@ -69,13 +72,14 @@
           <p class="quote-status" id="quoteStatus" data-state="loading" role="status" aria-live="polite">A carregar as condições…</p>
         </section>
         <button class="primary-btn" id="contactOpen" type="button" aria-haspopup="dialog" disabled>Pedir contacto <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button class="documents-open" id="documentsOpen" type="button" aria-haspopup="dialog"><span class="documents-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg></span><span><strong>Enviar documentos</strong><small>Veja a lista e junte os ficheiros à simulação</small></span><span aria-hidden="true">→</span></button>
         <details class="info-details quote-details">
           <summary>Condições da simulação</summary>
           <p>Simulação indicativa, sujeita a análise e aprovação. A proposta final confirma a prestação, as taxas, os encargos e as restantes condições do financiamento.</p>
           <p class="limits-hint" id="montanteRules">A carregar os montantes disponíveis…</p>
           <p class="limits-hint" id="prazoSub">A carregar os prazos disponíveis…</p>
         </details>
-        <details class="info-details docs-info"><summary>Documentos necessários</summary><ul><li>Cartão de cidadão do cliente e cônjuge</li><li>Comprovativo do NIB</li><li>3 recibos de vencimentos do cliente e cônjuge</li><li>Última declaração de IRS (ou código de validação)</li><li>Comprovativo de morada com menos de 2 meses</li></ul></details>
+
       </aside>
     </main>
     <footer class="page-note">Simulação indicativa. Sujeita a análise e aprovação.</footer>
@@ -93,6 +97,25 @@
     </div>
     <p class="contact-quote-hint" id="contactQuoteHint" role="status"></p>
     <button class="primary-btn" id="leadBtn" type="button" disabled>Enviar pedido por WhatsApp</button>
+  </dialog>
+  <dialog class="contact-sheet documents-sheet" id="documentsSheet" aria-labelledby="documentsTitle">
+    <div class="sheet-header"><div><p class="documents-kicker">PEDIDO DE FINANCIAMENTO</p><h2 id="documentsTitle">Os seus documentos</h2></div><button class="close-btn" id="documentsClose" type="button" aria-label="Fechar documentos">×</button></div>
+    <p class="sheet-intro">Selecione apenas os documentos necessários para a análise. Pode enviar a simulação mesmo sem anexos ou completar o pedido mais tarde.</p>
+    <div class="documents-quote"><small>SIMULAÇÃO ATUAL</small><strong id="documentsPayment">—</strong><p id="documentsQuoteInfo" role="status">Faça uma simulação antes de partilhar.</p><button class="documents-secondary" type="button" id="documentsRefresh" hidden>Atualizar simulação</button></div>
+    <div class="field documents-name"><label for="documentsName">Nome (opcional)</label><input id="documentsName" type="text" autocomplete="name" maxlength="100" placeholder="O seu nome" /></div>
+    <div class="documents-list" id="documentsList"></div>
+    <p class="documents-note">PDF, JPG, PNG e HEIC/HEIF. Até 10 MB por ficheiro e 25 MB no total. Os documentos do cônjuge ou segundo titular só são aplicáveis quando este integra o pedido.</p>
+    <label class="consent documents-id-consent" id="documentsIdConsentWrap" hidden><input type="checkbox" id="documentsIdConsent" /><span>Confirmo que a reprodução dos documentos de identificação anexados foi autorizada pelos respetivos titulares, quando legalmente aplicável.</span></label>
+    <p class="documents-note">A cópia do documento de identificação não é obrigatória neste formulário. Pode confirmar a identidade por outro meio acordado com o consultor. Anexe apenas quando necessário e permitido.</p>
+    <div class="documents-counter" id="documentsCounter" aria-live="polite">0 ficheiros selecionados</div>
+    <p class="documents-feedback" id="documentsFeedback" role="status" aria-live="polite"></p>
+    <p class="documents-note documents-privacy"><strong>Privacidade:</strong> os ficheiros são selecionados no seu dispositivo e não são enviados nem guardados neste site. Só serão partilhados quando escolher e confirmar o destinatário na aplicação de partilha. Confirme que é o consultor pretendido. Fechar esta janela limpa a seleção.</p>
+    <button class="primary-btn documents-share" id="documentsShare" type="button" disabled>Partilhar simulação e documentos</button>
+    <div id="documentsFallback" class="documents-fallback">
+      <p class="documents-note">Alternativa no computador: abra a conversa com o consultor, guarde o PDF e anexe-o juntamente com os documentos originais.</p>
+      <button class="documents-secondary" id="documentsDownload" type="button" disabled>Guardar simulação em PDF</button>
+      <button class="documents-secondary" id="documentsWhatsApp" type="button" disabled>Abrir WhatsApp do consultor</button>
+    </div>
   </dialog>
   <noscript><p>Ative o JavaScript no navegador para utilizar o simulador.</p></noscript>
 </body>

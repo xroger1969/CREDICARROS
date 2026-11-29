@@ -1,0 +1,226 @@
+
+// Documents are held only in the current dialog's memory.
+// Files are never posted to the credit API, CRM, Make or GitHub.
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const sheet = $('documentsSheet');
+  const opener = $('documentsOpen');
+  const nameInput = $('documentsName');
+  const feedback = $('documentsFeedback');
+  const share = $('documentsShare');
+  const download = $('documentsDownload');
+  const whatsApp = $('documentsWhatsApp');
+  const refresh = $('documentsRefresh');
+  const idConsent = $('documentsIdConsent');
+  const maxFile = 10 * 1024 * 1024;
+  const maxTotal = 25 * 1024 * 1024;
+  const maxCount = 20;
+  const allowed = /\.(pdf|jpe?g|png|heic|heif)$/i;
+  const categories = [
+    ['identity','Identificação (se aplicável)','Confirme primeiro a necessidade da cópia com o consultor.'],
+    ['iban','Comprovativo de IBAN','Documento bancário que identifique o titular.'],
+    ['income','Comprovativos de rendimentos','Os três últimos recibos de vencimento, ou equivalente.'],
+    ['tax','Última declaração de IRS','Ou comprovativo/código de validação, quando aplicável.'],
+    ['address','Comprovativo de morada','Preferencialmente emitido nos últimos dois meses.'],
+    ['other','Outros documentos','Apenas se solicitados para esta análise.']
+  ];
+  const filesByCategory = new Map(categories.map(([id]) => [id, []]));
+  const views = new Map();
+  let sharing = false;
+  const allFiles = () => [...filesByCategory.values()].flat();
+  const totalBytes = () => allFiles().reduce((n,f) => n + f.size,0);
+  const sizeLabel = n => (n / 1024 / 1024).toLocaleString('pt-PT',{maximumFractionDigits:2}) + ' MB';
+  const say = s => { feedback.textContent = s; };
+  const clean = s => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim();
+  const current = () => typeof calcSimulacao === 'function' ? calcSimulacao() : {valida:false};
+  function context(sim) {
+    return formatEUR(sim.montante) + ' financiados · ' + sim.meses + ' meses';
+  }
+  function quoteLines(sim) {
+    const q = sim.quote;
+    return [
+      'CREDICARROS — Simulação de crédito automóvel',
+      'Simulação indicativa, não constitui aprovação de crédito.',
+      '',
+      ...(nameInput.value.trim() ? ['Nome: ' + clean(nameInput.value)] : []),
+      'Viatura: ' + (q.vehicleType === 'new' ? 'Nova' : 'Usada'),
+      'Preço: ' + formatEUR(Number(pvp.value)),
+      'Entrada: ' + formatEUR(Number(entrada.value || 0)),
+      'Montante a financiar: ' + formatEUR(sim.montante),
+      'Prazo: ' + sim.meses + ' meses',
+      'Mensalidade estimada: ' + q.display.payment,
+      'TAN: ' + q.display.tan,
+      'TAEG: ' + q.display.taeg,
+      'MTIC: ' + q.display.mtic,
+      'Consulta: ' + dateFormatter.format(new Date(q.retrievedAt)),
+      '',
+      'Documentos selecionados:',
+      ...categories.filter(([id]) => filesByCategory.get(id).length).map(([id,label]) => label + ': ' + filesByCategory.get(id).length),
+      ...(allFiles().length ? [] : ['Sem anexos selecionados.']),
+      '',
+      'A proposta final confirma todas as condições do financiamento.'
+    ];
+  }
+  // Create a small, single-page, WinAnsi PDF entirely in the browser.
+  // Escape every string and emit only ASCII PDF syntax, so byte offsets are exact.
+  function pdfEscape(text) {
+    return [...clean(text).replace(/—|–/g,'-')].map(c => {
+      const n = c === '€' ? 128 : c.charCodeAt(0);
+      if (c === '(' || c === ')' || c === '\\') return '\\' + c;
+      if (n >= 32 && n <= 126) return c;
+      if (n >= 128 && n <= 255) return '\\' + n.toString(8).padStart(3,'0');
+      return '?';
+    }).join('');
+  }
+  function wrapLine(line) {
+    const words = clean(line).split(' ');
+    const rows = [];
+    let row = '';
+    for (const word of words) {
+      if (row && row.length + word.length + 1 > 68) { rows.push(row); row = ''; }
+      if (word.length > 68) {
+        if (row) { rows.push(row); row = ''; }
+        for (let i=0;i<word.length;i+=68) rows.push(word.slice(i,i+68));
+      } else row += (row ? ' ' : '') + word;
+    }
+    if (row || !rows.length) rows.push(row);
+    return rows;
+  }
+  function buildPDF(sim) {
+    const lines = quoteLines(sim).flatMap(wrapLine);
+    const stream = lines.map((line,i) => 'BT /F1 ' + (i===0?16:11) + ' Tf 1 0 0 1 46 ' + (790-i*19) + ' Tm (' + pdfEscape(line) + ') Tj ET').join('\n') + '\n';
+    const objects = [
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+      '<< /Length ' + stream.length + ' >>\nstream\n' + stream + 'endstream'
+    ];
+    let pdf = '%PDF-1.4\n';
+    const offsets = [0];
+    objects.forEach((obj,i) => { offsets.push(pdf.length); pdf += (i+1) + ' 0 obj\n' + obj + '\nendobj\n'; });
+    const xref = pdf.length;
+    pdf += 'xref\n0 ' + offsets.length + '\n0000000000 65535 f \n' + offsets.slice(1).map(n => String(n).padStart(10,'0') + ' 00000 n \n').join('') + 'trailer\n<< /Size ' + offsets.length + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n';
+    return new File([pdf], 'CREDICARROS-simulacao.pdf', {type:'application/pdf'});
+  }
+  function sync() {
+    const sim = current();
+    $('quoteContext').textContent = sim.valida ? context(sim) : '';
+    $('documentsPayment').textContent = sim.valida ? sim.quote.display.payment + ' / mês' : '—';
+    $('documentsQuoteInfo').textContent = sim.valida ? context(sim) + ' · TAEG ' + sim.quote.display.taeg : 'Faça ou atualize a simulação antes de partilhar.';
+    refresh.hidden = sim.valida || $('refreshBtn').disabled || !$('pvp').value.trim();
+    const identity = filesByCategory.get('identity').length > 0;
+    $('documentsIdConsentWrap').hidden = !identity;
+    if (!identity) idConsent.checked = false;
+    const valid = sim.valida && (!identity || idConsent.checked) && !sharing;
+    share.disabled = !valid;
+    download.disabled = !sim.valida || sharing;
+    whatsApp.disabled = !valid;
+    const count = allFiles().length;
+    $('documentsCounter').textContent = count + (count===1?' ficheiro selecionado':' ficheiros selecionados') + (count?' · '+sizeLabel(totalBytes()):'');
+    share.textContent = count ? 'Partilhar simulação e ' + count + (count===1?' documento':' documentos') : 'Partilhar simulação em PDF';
+  }
+  function renderFiles(id) {
+    const list = views.get(id);
+    list.replaceChildren();
+    for (const f of filesByCategory.get(id)) {
+      const row = document.createElement('li');
+      row.className = 'documents-file';
+      const text = document.createElement('span');
+      text.textContent = f.name + ' · ' + sizeLabel(f.size);
+      const remove = document.createElement('button');
+      remove.type = 'button'; remove.textContent = '×';
+      remove.setAttribute('aria-label','Retirar ' + f.name);
+      remove.addEventListener('click',() => {
+        filesByCategory.set(id,filesByCategory.get(id).filter(x=>x!==f));
+        if(id==='identity') idConsent.checked=false;
+        renderFiles(id); say(''); sync();
+      });
+      row.append(text,remove); list.append(row);
+    }
+  }
+  function addFiles(id, selected) {
+    const errors = [];
+    const target = filesByCategory.get(id);
+    for (const f of selected) {
+      if (!allowed.test(f.name) || f.size === 0) {errors.push(f.name+': formato não suportado ou ficheiro vazio.');continue;}
+      if (f.size > maxFile || totalBytes()+f.size > maxTotal || allFiles().length >= maxCount) {errors.push(f.name+': excede os limites de tamanho ou quantidade.');continue;}
+      if (allFiles().some(x=>x.name===f.name&&x.size===f.size&&x.lastModified===f.lastModified)) {errors.push(f.name+': já selecionado.');continue;}
+      target.push(f);
+      if(id==='identity') idConsent.checked=false;
+    }
+    renderFiles(id); say(errors.join(' ')); sync();
+  }
+  for (const [id,label,description] of categories) {
+    const item=document.createElement('section'); item.className='documents-item';
+    const head=document.createElement('div'); head.className='documents-item-head';
+    const info=document.createElement('div'); info.className='documents-item-info';
+    const title=document.createElement('strong'); title.textContent=label;
+    const detail=document.createElement('small'); detail.textContent=description;
+    info.append(title,detail);
+    const picker=document.createElement('label'); picker.className='documents-picker';
+    picker.append(document.createTextNode('Anexar'));
+    const input=document.createElement('input'); input.type='file'; input.multiple=true;
+    input.accept='.pdf,.jpg,.jpeg,.png,.heic,.heif,application/pdf,image/jpeg,image/png,image/heic,image/heif';
+    input.setAttribute('aria-label','Anexar: '+label);
+    input.addEventListener('change',()=>{addFiles(id,Array.from(input.files||[]));input.value='';});
+    picker.append(input); head.append(info,picker);
+    const list=document.createElement('ul'); list.className='documents-files'; views.set(id,list);
+    item.append(head,list); $('documentsList').append(item);
+  }
+  function checkedSimulation(requireConsent=true) {
+    const sim=current();
+    if (!sim.valida) {say('A simulação expirou. Atualize os valores antes de continuar.');sync();return null;}
+    if (requireConsent && filesByCategory.get('identity').length && !idConsent.checked) {say('Confirme a autorização relativa aos documentos de identificação ou retire-os.');return null;}
+    return sim;
+  }
+  share.addEventListener('click',async ()=>{
+    const sim=checkedSimulation();if(!sim||sharing)return;
+    const bundle=[buildPDF(sim),...allFiles()];
+    const data={files:bundle};
+    if (typeof navigator.share!=='function'||typeof navigator.canShare!=='function'||!navigator.canShare(data)) {
+      say('Este navegador não permite partilhar estes ficheiros em conjunto. Use as opções abaixo para guardar o PDF e anexar os documentos na conversa.');return;
+    }
+    sharing=true;sync();say('');
+    try {
+      await navigator.share(data);
+      say('A partilha foi entregue à aplicação escolhida. Confirme o destinatário e o envio nessa aplicação.');
+    } catch (e) {
+      say(e.name==='AbortError'?'Partilha cancelada. Os ficheiros continuam selecionados.':'Não foi possível abrir a partilha. Use as opções abaixo.');
+    } finally {sharing=false;sync();}
+  });
+  download.addEventListener('click',()=>{
+    const sim=checkedSimulation(false);if(!sim)return;
+    const file=buildPDF(sim);
+    const url=URL.createObjectURL(file);
+    const a=document.createElement('a');a.href=url;a.download=file.name;document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+    say('PDF preparado. Anexe-o à conversa com os restantes documentos.');
+  });
+  whatsApp.addEventListener('click',()=>{
+    const sim=checkedSimulation();if(!sim)return;
+    const message='Olá, gostaria de avançar com esta simulação de crédito automóvel.\n\n'+quoteLines(sim).join('\n')+'\n\nVou anexar os documentos separadamente, quando aplicável.';
+    window.open('https://wa.me/'+WHATSAPP_PHONE+'?text='+encodeURIComponent(message),'_blank','noopener,noreferrer');
+    say('Na conversa do WhatsApp, adicione o PDF e os documentos pelo botão de anexos. O site não os envia automaticamente.');
+  });
+  opener.addEventListener('click',()=>{
+    if(sheet.open)return;
+    say('');sheet.showModal();document.body.classList.add('sheet-open');sync();
+  });
+  $('documentsClose').addEventListener('click',()=>sheet.close());
+  sheet.addEventListener('close',()=>{
+    filesByCategory.forEach((_,id)=>{filesByCategory.set(id,[]);renderFiles(id);});
+    nameInput.value='';idConsent.checked=false;say('');
+    document.body.classList.remove('sheet-open');sync();opener.focus({preventScroll:true});
+  });
+  idConsent.addEventListener('change',sync);
+  refresh.addEventListener('click',()=>{$('refreshBtn').click();sync();});
+  const updates=new MutationObserver(sync);
+  for(const id of ['prestacaoResumo','quoteStatus'])updates.observe($(id),{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['data-state']});
+  updates.observe($('refreshBtn'),{attributes:true,attributeFilter:['disabled']});
+  for(const id of ['pvp','entrada','prazo','tipoViatura'])$(id).addEventListener('input',sync);
+  $('tipoViatura').addEventListener('change',sync);
+  window.addEventListener('pageshow',sync);
+  sync();
+})();

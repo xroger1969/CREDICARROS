@@ -1,0 +1,50 @@
+
+/* Document selection and local export — no remote document storage. */
+[hidden]{display:none!important}
+.quote-context{font-size:13px;font-weight:650;line-height:1.55;margin:10px 0 13px;color:inherit}
+.documents-open{display:flex;align-items:center;text-align:left;gap:12px;width:100%;min-height:76px;padding:14px 16px;border:1px solid rgba(26,101,220,.2);border-radius:20px;background:#fff;color:var(--navy);box-shadow:0 6px 24px rgba(27,73,125,.07);cursor:pointer}
+.documents-open>span:nth-child(2){flex:1;min-width:0}
+.documents-open strong,.documents-open small{display:block}
+.documents-open strong{font-size:17px;font-weight:750}
+.documents-open small{font-size:12px;line-height:1.4;color:var(--muted);margin-top:3px}
+.documents-icon{display:grid;place-items:center;flex:0 0 44px;height:44px;background:#e8f2ff;color:var(--blue);border-radius:14px}
+.documents-icon svg{width:24px;height:24px}
+.documents-open:focus-visible,.documents-secondary:focus-visible,.documents-picker:focus-within{outline:3px solid #0865f5;outline-offset:3px}
+.documents-sheet{width:min(560px,calc(100% - 32px));max-height:calc(100vh - 40px);max-height:calc(100dvh - 40px);padding:24px;scroll-padding-bottom:24px}
+.documents-kicker{font-size:10px;letter-spacing:.13em;font-weight:800;color:#466b98;margin:0 0 5px}
+.documents-sheet .sheet-header h2{margin:0}
+.documents-sheet .close-btn{font-size:28px;line-height:1;flex-shrink:0}
+.documents-quote{background:#e2eeff;border-radius:17px;padding:15px;margin:12px 0 18px;display:grid;gap:4px}
+.documents-quote small{font-size:10px;letter-spacing:.1em;font-weight:800;color:#45658c}
+.documents-quote strong{font-size:29px;font-weight:780;letter-spacing:-.04em}
+.documents-quote p{margin:0;font-size:13px;line-height:1.5}
+.documents-name{margin:0 0 15px}
+.documents-list{display:grid;gap:9px}
+.documents-item{border:1px solid #d5e3f4;border-radius:15px;background:#fff;padding:11px 12px}
+.documents-item-head{display:flex;align-items:center;gap:10px}
+.documents-item-info{flex:1;min-width:0}
+.documents-item-info strong{display:block;font-size:14px;font-weight:740}
+.documents-item-info small{display:block;font-size:12px;line-height:1.45;color:var(--muted);margin-top:3px}
+.documents-picker{position:relative;display:grid;place-items:center;min-height:44px;padding:0 12px;border-radius:11px;background:#eaf3ff;color:#0753c5;font-size:13px;font-weight:750;cursor:pointer;flex-shrink:0}
+.documents-picker input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.documents-files{display:grid;gap:5px;margin:0;padding:0;list-style:none}
+.documents-files:not(:empty){margin-top:8px}
+.documents-file{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px 5px 10px;background:#f1f6fc;border-radius:9px;font-size:12px}
+.documents-file span{overflow-wrap:anywhere;min-width:0}
+.documents-file button{min-height:44px;min-width:44px;border:0;border-radius:9px;background:transparent;color:#9b2536;font-size:20px;cursor:pointer}
+.documents-note{font-size:12px;color:#405b7a;line-height:1.55;margin:10px 0}
+.documents-privacy{padding:10px 12px;border-radius:12px;background:#e8f1fa}
+.documents-counter{font-size:14px;font-weight:700;margin:12px 0 5px}
+.documents-feedback{font-size:13px;line-height:1.5;color:#8b2538;margin:5px 0;overflow-wrap:anywhere}
+.documents-feedback:empty{display:none}
+.documents-id-consent{margin:12px 0}
+.documents-share{width:100%;line-height:1.3}
+.documents-fallback{display:grid;gap:8px;margin-top:12px}
+.documents-secondary{min-height:46px;padding:9px 13px;font:inherit;font-weight:700;font-size:14px;color:#0753c5;background:#fff;border:1px solid #c9dcef;border-radius:12px;cursor:pointer}
+.documents-secondary:disabled{opacity:.5;cursor:not-allowed}
+body.sheet-open .mobile-dock{display:none!important}
+@media(max-width:819px){
+  .documents-sheet{width:100%;max-width:560px;max-height:calc(100vh - 12px);max-height:calc(100dvh - 12px);padding:20px 16px calc(22px + env(safe-area-inset-bottom,0px))}
+  .documents-open{min-height:74px}
+}
+@media(max-width:340px){.documents-item-head{flex-wrap:wrap}.documents-picker{width:100%}}
