@@ -66,3 +66,7 @@ body.sheet-open .mobile-dock{display:none!important}
   .dock-amount strong{font-size:clamp(18px,5.5vw,24px)}
 }
 @media(max-width:365px){.mobile-dock{gap:7px;padding-inline:12px}.mobile-dock .dock-btn{padding-inline:11px}}
+
+.documents-required{border-color:#8eb7f2;background:#f4f8ff}
+.documents-identity-status{font-size:13px;font-weight:650;line-height:1.45;color:#8b2538;margin:8px 0}
+.documents-identity-status[data-ready="true"]{color:#27577d}
