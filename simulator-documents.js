@@ -20,7 +20,7 @@
   phoneField.append(phoneLabel,phoneInput);
   nameInput.closest('.field').after(phoneField);
   nameInput.closest('.field').querySelector('label').textContent = 'Nome';
-  const contactReady = () => Boolean(nameInput.value.trim() && normalizePhone(phoneInput.value.trim()).length >= 9);
+  const contactReady = () => Boolean(nameInput.value.trim() && normalizePhone(phoneInput.value.trim()).length >= 9 && $('consentimentoWhatsApp').checked && getInterestVehicle()?.name);
   let prepared = null, savedPackage = false;
   const feedback = $('documentsFeedback');
   const share = $('documentsShare');
@@ -61,15 +61,16 @@
   }
   function quoteLines(sim, linkMode = 'url') {
     const q = sim.quote;
+    const vehicle = getInterestVehicle();
     return [
-      'CREDICARROS — Simulação de crédito automóvel',
+      'CREDICARROS — Pedido de financiamento',
       'Simulação indicativa, não constitui aprovação de crédito.',
       '',
       ...(nameInput.value.trim() ? ['Nome: ' + clean(nameInput.value)] : []),
       ...(phoneInput.value.trim() ? ['Telemóvel: ' + clean(phoneInput.value)] : []),
-      ...catalogueVehicleLines(selectedCatalogueVehicle, linkMode),
+      ...catalogueVehicleLines(vehicle, linkMode),
       'Tipo de crédito: ' + (q.vehicleType === 'new' ? 'Viatura nova' : 'Viatura usada'),
-      ...(!selectedCatalogueVehicle || sim.ano !== selectedCatalogueVehicle.year ? ['Ano indicado na simulação: ' + (sim.ano || 'Não indicado')] : []),
+      ...(!vehicle || sim.ano !== vehicle.year ? ['Ano indicado na simulação: ' + (sim.ano || 'Não indicado')] : []),
       'Preço da simulação: ' + formatEUR(Number(pvp.value)),
       'Entrada: ' + formatEUR(Number(entrada.value || 0)),
       'Montante a financiar: ' + formatEUR(sim.montante),
@@ -115,6 +116,7 @@
     return rows;
   }
   function buildPDF(sim) {
+    const vehicle = getInterestVehicle();
     const lines = quoteLines(sim, 'pdf').flatMap(wrapLine);
     const objects = [
       '<< /Type /Catalog /Pages 2 0 R >>',
@@ -125,7 +127,7 @@
     for (let start=0; start<lines.length; start+=36) {
       const rows = lines.slice(start, start+36);
       const pageId = objects.length+1, contentId = pageId+1;
-      const linkIndex = selectedCatalogueVehicle?.url ? rows.indexOf('Anúncio original: abrir ligação') : -1;
+      const linkIndex = vehicle?.url ? rows.indexOf('Anúncio original: abrir ligação') : -1;
       const annotationId = linkIndex >= 0 ? pageId+2 : null;
       const stream = rows.map((line,i) => {
         const heading = start+i===0;
@@ -140,7 +142,7 @@
       if (annotationId) {
         const y = 790-linkIndex*19;
         objects.push('<< /Type /Annot /Subtype /Link /Rect [46 ' + (y-4) + ' 310 ' + (y+12) +
-          '] /Border [0 0 0] /A << /S /URI /URI (' + pdfEscape(selectedCatalogueVehicle.url) + ') >> >>');
+          '] /Border [0 0 0] /A << /S /URI /URI (' + pdfEscape(vehicle.url) + ') >> >>');
       }
     }
     objects[1] = '<< /Type /Pages /Kids [' + pageIds.map(id=>id+' 0 R').join(' ') + '] /Count ' + pageIds.length + ' >>';
@@ -164,7 +166,8 @@
     const sim = current();
     $('quoteContext').textContent = sim.valida ? context(sim) : '';
     $('documentsPayment').textContent = sim.valida ? sim.quote.display.payment + ' / mês' : '—';
-    $('documentsQuoteInfo').textContent = sim.valida ? (selectedCatalogueVehicle ? selectedCatalogueVehicle.name + ' · ' : '') + context(sim) + ' · TAEG ' + sim.quote.display.taeg : 'Faça ou atualize a simulação antes de partilhar.';
+    const vehicle = getInterestVehicle();
+    $('documentsQuoteInfo').textContent = sim.valida ? (vehicle ? vehicle.name + ' · ' : 'Viatura por indicar · ') + context(sim) + ' · TAEG ' + sim.quote.display.taeg : 'Faça ou atualize a simulação antes de partilhar.';
     refresh.hidden = sim.valida || $('refreshBtn').disabled || !$('pvp').value.trim();
     const identity = filesByCategory.get('identity').length > 0;
     $('documentsIdConsentWrap').hidden = !identity;
@@ -239,7 +242,7 @@
   function checkedSimulation(requireConsent=true) {
     const sim=current();
     if (!sim.valida) {say('A simulação expirou. Atualize os valores antes de continuar.');sync();return null;}
-    if (requireConsent && !contactReady()) {say('Indique o seu nome e um número de telemóvel válido.');sync();return null;}
+    if (requireConsent && !contactReady()) {say('Confirme a viatura de interesse, os contactos e a autorização de contacto.');sync();return null;}
     if (requireConsent && !identityReady()) {say('Anexe o documento de identificação e autorize a cópia, ou escolha a verificação presencial.');sync();return null;}
     return sim;
   }
@@ -312,7 +315,7 @@
   whatsApp.addEventListener('click',()=>{
     const sim=checkedSimulation();
     if(!sim || !savedPackage || !prepared || prepared.key !== packageKey(sim))return;
-    const message='Olá Carlos, gostaria de avançar com o pedido de financiamento. Vou anexar nesta conversa o ficheiro CREDICARROS-pedido-completo.zip com a simulação, os meus contactos, os dados da viatura e os documentos selecionados.';
+    const message=['Olá Carlos, gostaria de avançar com o pedido de financiamento.', '', ...quoteLines(sim), '', 'Vou anexar nesta conversa o ficheiro CREDICARROS-pedido-completo.zip.'].join('\n');
     window.open('https://wa.me/'+WHATSAPP_PHONE+'?text='+encodeURIComponent(message),'_blank','noopener,noreferrer');
     say('O WhatsApp abriu apenas a conversa. Anexe o ZIP que guardou antes de enviar o pedido.');
   });
@@ -326,8 +329,8 @@
     say(''); sheet.showModal(); sheet.scrollTop=0; document.body.classList.add('sheet-open'); sync();
   }
   // Compatibility with a previously cached page; the current page has one entry point.
-  $('documentsOpen')?.addEventListener('click',openDocuments);
-  $('dockDocuments')?.addEventListener('click',openDocuments);
+  $('documentsOpen')?.addEventListener('click',()=>$('contactOpen').click());
+  $('dockDocuments')?.addEventListener('click',()=>$('contactOpen').click());
   $('contactDocuments').addEventListener('click',() => {
     if (sharing || $('leadBtn').disabled) return;
     const contact = $('contactSheet');
