@@ -73,14 +73,20 @@ const API_BASE = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.ho
 
     // The provider accepts discrete amounts. Round only the quote reference, never PVP or entry.
     function roundedReference(amount, limits) {
+      if (!Number.isFinite(amount) || amount <= 0 ||
+          !Number.isFinite(limits.minAmount) || !Number.isFinite(limits.maxAmount) ||
+          !Number.isFinite(limits.amountStep) || limits.amountStep <= 0 ||
+          amount < limits.minAmount || amount > limits.maxAmount) return null;
       const cents = Math.round(amount * 100);
       const step = Math.round(limits.amountStep * 100);
-      if (!Number.isSafeInteger(cents) || !Number.isSafeInteger(step) || step <= 0 ||
-          amount < limits.minAmount || amount > limits.maxAmount) return null;
+      if (!Number.isSafeInteger(cents) || !Number.isSafeInteger(step) || step <= 0) return null;
       const first = Math.ceil(Math.round(limits.minAmount * 100) / step) * step;
       const last = Math.floor(Math.round(limits.maxAmount * 100) / step) * step;
       if (first > last) return null;
-      return Math.max(first, Math.min(last, Math.round(cents / step) * step)) / 100;
+      const reference = Math.max(first, Math.min(last, Math.round(cents / step) * step));
+      // Never use a distant amount if the provider changes its discrete price grid.
+      if (Math.abs(reference - cents) > Math.min(50000, cents * 0.05)) return null;
+      return reference / 100;
     }
 
     function validateInputs() {
@@ -106,7 +112,7 @@ const API_BASE = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.ho
       return {
         input: { amount: reference, months, vehicleType: tipoViatura.value },
         requestedAmount: amount, rounded,
-        info: rounded ? 'Simulação de referência: ' + formatEUR(reference) + ' (pedido: ' + formatEUR(amount) + '). Preço e entrada mantidos. A prestação exata depende da proposta final.' : ''
+        info: rounded ? 'Montante de referência: ' + formatEUR(reference) + ' (pedido: ' + formatEUR(amount) + '). Preço e entrada mantidos. A prestação exata depende da proposta final.' : ''
       };
     }
 
