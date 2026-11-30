@@ -378,19 +378,33 @@ const API_BASE = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.ho
     function catalogueVehicleLines(vehicle, linkMode = 'url') {
       if (!vehicle) return [];
       return [
-        'Viatura selecionada: ' + vehicle.name,
+        (vehicle.manual ? 'Viatura de interesse (indicada pelo cliente): ' : 'Viatura selecionada: ') + vehicle.name,
         ...(vehicle.year !== null ? ['Ano da viatura: ' + vehicle.year] : []),
         ...(vehicle.mileage !== null ? ['Quilometragem: ' + vehicle.mileage.toLocaleString('pt-PT') + ' km'] : []),
         ...(vehicle.fuel ? ['Combustível: ' + vehicle.fuel] : []),
         ...(vehicle.price !== null ? ['Preço no catálogo: ' + formatEUR(vehicle.price)] : []),
-        'Referência: ' + vehicle.id,
+        ...(vehicle.id ? ['Referência: ' + vehicle.id] : []),
         ...(vehicle.url ? [linkMode === 'pdf' ? 'Anúncio original: abrir ligação' : 'Anúncio original: ' + vehicle.url] : [])
       ];
     }
 
     const selectedCatalogueVehicle = catalogueVehicleFromParams(new URLSearchParams(window.location.search));
 
+    function getInterestVehicle() {
+      if (selectedCatalogueVehicle) return selectedCatalogueVehicle;
+      const name = (document.getElementById('interestVehicle')?.value || '').replace(/[\u0000-\u001f\u007f<>]/g,' ').replace(/\s+/g,' ').trim().slice(0,160);
+      if (!name) return null;
+      return {id:'', title:name, brand:'', name, url:'', year:getAnoViatura() || null, mileage:null, price:null, fuel:'', manual:true};
+    }
+
     function renderCatalogueVehicle() {
+      const field = document.getElementById('interestVehicleField');
+      const summary = document.getElementById('contactVehicleSummary');
+      if (field) field.hidden = Boolean(selectedCatalogueVehicle);
+      if (summary) {
+        summary.hidden = !selectedCatalogueVehicle;
+        summary.textContent = selectedCatalogueVehicle ? 'Viatura de interesse: ' + selectedCatalogueVehicle.name : '';
+      }
       if (!selectedCatalogueVehicle) return;
       const vehicle = selectedCatalogueVehicle;
       document.getElementById('catalogueVehicleName').textContent = vehicle.name;
@@ -409,6 +423,7 @@ const API_BASE = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.ho
       const params = new URLSearchParams(window.location.search);
       const telefoneOriginal = clienteTelefone ? clienteTelefone.value.trim() : '';
       const telefoneNormalizado = normalizePhone(telefoneOriginal);
+      const vehicle = getInterestVehicle();
       return {
         origem: 'CREDICARROS', pagina: window.location.href,
         utm_source: params.get('utm_source') || '', utm_medium: params.get('utm_medium') || '', utm_content: params.get('utm_content') || '',
@@ -420,12 +435,13 @@ const API_BASE = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.ho
         simulacao_valida: simulacao.valida, motivo_invalido: simulacao.motivoInvalido,
         pvp: Number(pvp.value || 0), entrada: Number(entrada.value || 0), montante: simulacao.montante,
         montante_referencia: simulacao.montanteReferencia, simulacao_referencia: simulacao.arredondado,
-        viatura_selecionada: selectedCatalogueVehicle,
-        viatura_referencia: selectedCatalogueVehicle?.id || '',
-        viatura_marca: selectedCatalogueVehicle?.brand || '', viatura_modelo: selectedCatalogueVehicle?.title || '',
-        viatura_quilometragem: selectedCatalogueVehicle?.mileage ?? null,
-        viatura_combustivel: selectedCatalogueVehicle?.fuel || '', viatura_anuncio: selectedCatalogueVehicle?.url || '',
-        viatura_preco_catalogo: selectedCatalogueVehicle?.price ?? null,
+        viatura_selecionada: vehicle,
+        viatura_referencia: vehicle?.id || '',
+        viatura_marca: vehicle?.brand || '', viatura_modelo: vehicle?.title || '',
+        viatura_quilometragem: vehicle?.mileage ?? null,
+        viatura_combustivel: vehicle?.fuel || '', viatura_anuncio: vehicle?.url || '',
+        viatura_preco_catalogo: vehicle?.price ?? null,
+        tipo_pedido: 'contacto',
         ano_viatura: simulacao.ano, prazo_meses: simulacao.meses, prazo_maximo_meses: simulacao.prazoMaximo,
         prestacao_estimada: simulacao.prestacao,
         tan_percentagem: quote ? displayPercent(quote.display.tan) : null,
@@ -443,6 +459,12 @@ const API_BASE = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.ho
     function validateLead(payload) {
       if (!payload.simulacao_valida) {
         alert(payload.motivo_invalido || 'Revise os dados da simulação antes de avançar.');
+        return false;
+      }
+
+      if (!payload.viatura_selecionada?.name) {
+        alert('Indique a marca e o modelo da viatura de interesse.');
+        document.getElementById('interestVehicle')?.focus();
         return false;
       }
 
@@ -468,7 +490,8 @@ const API_BASE = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.ho
     }
     function openWhatsApp(payload) {
       const mensagem = [
-        'Olá Carlos, gostava de receber mais informações sobre esta simulação de crédito automóvel.',
+        'Olá Carlos, gostaria de ser contactado sobre esta viatura e a seguinte simulação de financiamento.',
+        'Pedido: contacto (sem documentos).',
         '',
         'Nome: ' + payload.cliente_nome,
         'Telemóvel: ' + payload.cliente_telemovel,
@@ -523,8 +546,9 @@ const API_BASE = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.ho
       syncLeadButton();
       leadBtn.textContent = 'A enviar pedido...';
       try {
-        await sendLeadToMake(payload);
+        // Open within the user gesture (important for iPhone); the CRM request is independent.
         openWhatsApp(payload);
+        await sendLeadToMake(payload);
       } finally {
         leadSending = false;
         leadBtn.textContent = textoOriginal;
