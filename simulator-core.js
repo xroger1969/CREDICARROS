@@ -344,6 +344,65 @@ const API_BASE = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.ho
       return Number.isFinite(parsed) ? parsed : null;
     }
 
+    // Only public vehicle metadata is carried from the catalogue. It is context, not a verified credit decision.
+    function catalogueVehicleFromParams(params) {
+      if (params.get('utm_source') !== 'autovalorpt-app') return null;
+      const clean = (key, max) => {
+        const value = params.get(key);
+        return typeof value === 'string' && value.length <= max && !/[\u0000-\u001f\u007f<>]/.test(value)
+          ? value.trim().replace(/\s+/g, ' ') : '';
+      };
+      const numeric = (key, min, max, integer = true) => {
+        const raw = params.get(key);
+        if (!raw || !/^\d+(?:\.\d{1,2})?$/.test(raw)) return null;
+        const value = Number(raw);
+        return Number.isFinite(value) && value >= min && value <= max && (!integer || Number.isInteger(value)) ? value : null;
+      };
+      const id = clean('viatura_ref', 40);
+      const stand = /^ID[A-Za-z0-9]{5,30}$/.test(id);
+      const other = /^SAM[a-f0-9]{32}$/.test(id);
+      const title = clean('viatura', 500);
+      if ((!stand && !other) || !title) return null;
+      const brand = clean('marca', 100);
+      const candidate = clean('anuncio', 2048);
+      const standMatch = /^https:\/\/(?:www\.)?standvirtual\.com\/carros\/anuncio\/[A-Za-z0-9%._~-]+-(ID[A-Za-z0-9]{5,30})\.html$/.exec(candidate);
+      const otherMatch = /^https:\/\/www\.samucar\.pt\/viaturas\/[a-z0-9]+(?:-[a-z0-9]+)*-([a-f0-9]{6})$/.exec(candidate);
+      const url = stand && standMatch?.[1] === id || other && otherMatch?.[1] === id.slice(-6) ? candidate : '';
+      const name = brand && !title.toLocaleLowerCase('pt-PT').startsWith(brand.toLocaleLowerCase('pt-PT'))
+        ? brand + ' ' + title : title;
+      return Object.freeze({ id, title, brand, name, url,
+        year: numeric('ano', 1900, ANO_ATUAL + 1), mileage: numeric('km', 0, 3000000),
+        price: numeric('pvp', 1, 10000000, false), fuel: clean('combustivel', 100) });
+    }
+
+    function catalogueVehicleLines(vehicle, linkMode = 'url') {
+      if (!vehicle) return [];
+      return [
+        'Viatura selecionada: ' + vehicle.name,
+        ...(vehicle.year !== null ? ['Ano da viatura: ' + vehicle.year] : []),
+        ...(vehicle.mileage !== null ? ['Quilometragem: ' + vehicle.mileage.toLocaleString('pt-PT') + ' km'] : []),
+        ...(vehicle.fuel ? ['Combustível: ' + vehicle.fuel] : []),
+        ...(vehicle.price !== null ? ['Preço no catálogo: ' + formatEUR(vehicle.price)] : []),
+        'Referência: ' + vehicle.id,
+        ...(vehicle.url ? [linkMode === 'pdf' ? 'Anúncio original: abrir ligação' : 'Anúncio original: ' + vehicle.url] : [])
+      ];
+    }
+
+    const selectedCatalogueVehicle = catalogueVehicleFromParams(new URLSearchParams(window.location.search));
+
+    function renderCatalogueVehicle() {
+      if (!selectedCatalogueVehicle) return;
+      const vehicle = selectedCatalogueVehicle;
+      document.getElementById('catalogueVehicleName').textContent = vehicle.name;
+      document.getElementById('catalogueVehicleDetails').textContent = [
+        vehicle.year, vehicle.mileage !== null ? vehicle.mileage.toLocaleString('pt-PT') + ' km' : '', vehicle.fuel,
+        vehicle.price !== null ? formatEUR(vehicle.price) : ''
+      ].filter(Boolean).join(' · ');
+      const link = document.getElementById('catalogueVehicleLink');
+      if (vehicle.url) { link.href = vehicle.url; link.hidden = false; }
+      document.getElementById('catalogueVehicle').hidden = false;
+    }
+
     function getLeadPayload() {
       const simulacao = calcSimulacao();
       const quote = simulacao.quote;
@@ -361,6 +420,12 @@ const API_BASE = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.ho
         simulacao_valida: simulacao.valida, motivo_invalido: simulacao.motivoInvalido,
         pvp: Number(pvp.value || 0), entrada: Number(entrada.value || 0), montante: simulacao.montante,
         montante_referencia: simulacao.montanteReferencia, simulacao_referencia: simulacao.arredondado,
+        viatura_selecionada: selectedCatalogueVehicle,
+        viatura_referencia: selectedCatalogueVehicle?.id || '',
+        viatura_marca: selectedCatalogueVehicle?.brand || '', viatura_modelo: selectedCatalogueVehicle?.title || '',
+        viatura_quilometragem: selectedCatalogueVehicle?.mileage ?? null,
+        viatura_combustivel: selectedCatalogueVehicle?.fuel || '', viatura_anuncio: selectedCatalogueVehicle?.url || '',
+        viatura_preco_catalogo: selectedCatalogueVehicle?.price ?? null,
         ano_viatura: simulacao.ano, prazo_meses: simulacao.meses, prazo_maximo_meses: simulacao.prazoMaximo,
         prestacao_estimada: simulacao.prestacao,
         tan_percentagem: quote ? displayPercent(quote.display.tan) : null,
@@ -408,17 +473,21 @@ const API_BASE = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.ho
         'Nome: ' + payload.cliente_nome,
         'Telemóvel: ' + payload.cliente_telemovel,
         '',
-        'PVP: ' + formatEUR(payload.pvp),
+        ...catalogueVehicleLines(payload.viatura_selecionada),
+        ...(payload.viatura_selecionada ? [''] : []),
+        'PVP da simulação: ' + formatEUR(payload.pvp),
         'Entrada inicial: ' + formatEUR(payload.entrada),
         'Montante a financiar: ' + formatEUR(payload.montante),
         ...(payload.simulacao_referencia ? ['Prestação calculada sobre o montante de referência: ' + formatEUR(payload.montante_referencia) + ' (não é uma cotação exata para o pedido).'] : []),
-        'Ano da viatura: ' + (payload.ano_viatura || 'Não indicado'),
+        ...(!payload.viatura_selecionada || payload.ano_viatura !== payload.viatura_selecionada.year ? ['Ano indicado na simulação: ' + (payload.ano_viatura || 'Não indicado')] : []),
         'Prazo: ' + payload.prazo_meses + ' meses',
         (payload.simulacao_referencia ? 'Prestação de referência: ' : 'Prestação estimada: ') + formatEUR(payload.prestacao_estimada),
-        'TAN: ' + payload.tan_percentagem.toFixed(2).replace('.', ',') + '%',
+        'TAN: ' + (payload.tan_percentagem !== null ? payload.tan_percentagem.toFixed(2).replace('.', ',') + '%' : '—'),
         'TAEG: ' + (payload.taeg_percentagem !== null
           ? payload.taeg_percentagem.toFixed(2).replace('.', ',') + '%'
           : '—'),
+        'MTIC: ' + formatEUR(payload.mtic),
+        'Simulação indicativa, sujeita a análise e aprovação.',
         '',
         'Obrigado.'
       ].join('\n');
@@ -520,6 +589,7 @@ const API_BASE = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.ho
       if (params.get('tipo') === 'used') tipoViatura.value = 'used';
     }
     prefillFromCatalogue();
+    renderCatalogueVehicle();
     renderInputs();
     syncLeadButton();
     loadConfiguration();

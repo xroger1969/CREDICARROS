@@ -44,15 +44,17 @@
       ? formatEUR(sim.montanteReferencia) + ' de referência · ' + sim.meses + ' meses (pedido: ' + formatEUR(sim.montante) + ')'
       : formatEUR(sim.montante) + ' financiados · ' + sim.meses + ' meses';
   }
-  function quoteLines(sim) {
+  function quoteLines(sim, linkMode = 'url') {
     const q = sim.quote;
     return [
       'CREDICARROS — Simulação de crédito automóvel',
       'Simulação indicativa, não constitui aprovação de crédito.',
       '',
       ...(nameInput.value.trim() ? ['Nome: ' + clean(nameInput.value)] : []),
-      'Viatura: ' + (q.vehicleType === 'new' ? 'Nova' : 'Usada'),
-      'Preço: ' + formatEUR(Number(pvp.value)),
+      ...catalogueVehicleLines(selectedCatalogueVehicle, linkMode),
+      'Tipo de crédito: ' + (q.vehicleType === 'new' ? 'Viatura nova' : 'Viatura usada'),
+      ...(!selectedCatalogueVehicle || sim.ano !== selectedCatalogueVehicle.year ? ['Ano indicado na simulação: ' + (sim.ano || 'Não indicado')] : []),
+      'Preço da simulação: ' + formatEUR(Number(pvp.value)),
       'Entrada: ' + formatEUR(Number(entrada.value || 0)),
       'Montante a financiar: ' + formatEUR(sim.montante),
       ...(sim.arredondado ? ['Montante de referência: ' + formatEUR(sim.montanteReferencia), 'Valores financeiros de referência, não exatos para o montante pedido.'] : []),
@@ -71,7 +73,7 @@
       'A proposta final confirma todas as condições do financiamento.'
     ];
   }
-  // Create a small, single-page, WinAnsi PDF entirely in the browser.
+  // Create a paginated WinAnsi PDF entirely in the browser, with a clickable original-ad link.
   // Escape every string and emit only ASCII PDF syntax, so byte offsets are exact.
   function pdfEscape(text) {
     return [...clean(text).replace(/—|–/g,'-')].map(c => {
@@ -97,15 +99,35 @@
     return rows;
   }
   function buildPDF(sim) {
-    const lines = quoteLines(sim).flatMap(wrapLine);
-    const stream = lines.map((line,i) => 'BT /F1 ' + (i===0?16:11) + ' Tf 1 0 0 1 46 ' + (790-i*19) + ' Tm (' + pdfEscape(line) + ') Tj ET').join('\n') + '\n';
+    const lines = quoteLines(sim, 'pdf').flatMap(wrapLine);
     const objects = [
       '<< /Type /Catalog /Pages 2 0 R >>',
-      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
-      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
-      '<< /Length ' + stream.length + ' >>\nstream\n' + stream + 'endstream'
+      '',
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'
     ];
+    const pageIds = [];
+    for (let start=0; start<lines.length; start+=36) {
+      const rows = lines.slice(start, start+36);
+      const pageId = objects.length+1, contentId = pageId+1;
+      const linkIndex = selectedCatalogueVehicle?.url ? rows.indexOf('Anúncio original: abrir ligação') : -1;
+      const annotationId = linkIndex >= 0 ? pageId+2 : null;
+      const stream = rows.map((line,i) => {
+        const heading = start+i===0;
+        const isLink = i===linkIndex;
+        return (isLink ? '0.03 0.3 0.75 rg ' : '0 0 0 rg ') + 'BT /F1 ' + (heading?16:11) +
+          ' Tf 1 0 0 1 46 ' + (790-i*19) + ' Tm (' + pdfEscape(line) + ') Tj ET';
+      }).join('\n') + '\n';
+      pageIds.push(pageId);
+      objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ' + contentId + ' 0 R' +
+        (annotationId ? ' /Annots [' + annotationId + ' 0 R]' : '') + ' >>');
+      objects.push('<< /Length ' + stream.length + ' >>\nstream\n' + stream + 'endstream');
+      if (annotationId) {
+        const y = 790-linkIndex*19;
+        objects.push('<< /Type /Annot /Subtype /Link /Rect [46 ' + (y-4) + ' 310 ' + (y+12) +
+          '] /Border [0 0 0] /A << /S /URI /URI (' + pdfEscape(selectedCatalogueVehicle.url) + ') >> >>');
+      }
+    }
+    objects[1] = '<< /Type /Pages /Kids [' + pageIds.map(id=>id+' 0 R').join(' ') + '] /Count ' + pageIds.length + ' >>';
     let pdf = '%PDF-1.4\n';
     const offsets = [0];
     objects.forEach((obj,i) => { offsets.push(pdf.length); pdf += (i+1) + ' 0 obj\n' + obj + '\nendobj\n'; });
@@ -113,11 +135,12 @@
     pdf += 'xref\n0 ' + offsets.length + '\n0000000000 65535 f \n' + offsets.slice(1).map(n => String(n).padStart(10,'0') + ' 00000 n \n').join('') + 'trailer\n<< /Size ' + offsets.length + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n';
     return new File([pdf], 'CREDICARROS-simulacao.pdf', {type:'application/pdf'});
   }
+
   function sync() {
     const sim = current();
     $('quoteContext').textContent = sim.valida ? context(sim) : '';
     $('documentsPayment').textContent = sim.valida ? sim.quote.display.payment + ' / mês' : '—';
-    $('documentsQuoteInfo').textContent = sim.valida ? context(sim) + ' · TAEG ' + sim.quote.display.taeg : 'Faça ou atualize a simulação antes de partilhar.';
+    $('documentsQuoteInfo').textContent = sim.valida ? (selectedCatalogueVehicle ? selectedCatalogueVehicle.name + ' · ' : '') + context(sim) + ' · TAEG ' + sim.quote.display.taeg : 'Faça ou atualize a simulação antes de partilhar.';
     refresh.hidden = sim.valida || $('refreshBtn').disabled || !$('pvp').value.trim();
     const identity = filesByCategory.get('identity').length > 0;
     $('documentsIdConsentWrap').hidden = !identity;
