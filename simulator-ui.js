@@ -27,6 +27,7 @@
     const available = valid && !sendButton.disabled;
     contactButton.disabled = !available;
     dockButton.disabled = !available;
+    byId('contactDocuments').disabled = !available;
     vehicleButtons.forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.vehicle === type.value));
     });
@@ -50,7 +51,7 @@
     if (heading) heading.textContent = reference ? 'Prestação de referência' : 'A sua mensalidade';
     byId('contactQuoteHint').textContent = valid ? (reference ? validation.info : '') : 'Atualize a simulação para confirmar os valores antes de enviar o pedido.';
     byId('dockLabel').textContent = status.dataset.state === 'loading' ? 'A consultar…' : valid ? (reference ? 'Referência / mês' : 'Por mês') : 'Confirme os valores';
-    dock.hidden = !mobile.matches || !byId('pvp').value.trim() || quoteVisible || sheet.open;
+    dock.hidden = !mobile.matches || !byId('pvp').value.trim() || quoteVisible || sheet.open || byId('documentsSheet').open;
   }
 
   function openContact(event) {
