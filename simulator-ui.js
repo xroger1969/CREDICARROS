@@ -17,6 +17,8 @@
   const termButtons = [...document.querySelectorAll('[data-months]')];
   let quoteVisible = false;
   let opener = contactButton;
+  // A link from the app may request the chooser after a fresh quotation is available.
+  let openFromCatalogue = location.hash === '#contactOpen' && Boolean(selectedCatalogueVehicle);
 
   function quoteIsValid() {
     return typeof isQuoteCurrent === 'function' && isQuoteCurrent();
@@ -51,6 +53,10 @@
     if (heading) heading.textContent = reference ? 'Prestação de referência' : 'A sua mensalidade';
     byId('contactQuoteHint').textContent = valid ? (reference ? validation.info : '') : 'Atualize a simulação para confirmar os valores antes de enviar o pedido.';
     byId('dockLabel').textContent = status.dataset.state === 'loading' ? 'A consultar…' : valid ? (reference ? 'Referência / mês' : 'Por mês') : 'Confirme os valores';
+    if (openFromCatalogue && available) {
+      openFromCatalogue = false;
+      if (!sheet.open && !byId('documentsSheet').open) contactButton.click();
+    }
     dock.hidden = !mobile.matches || !byId('pvp').value.trim() || quoteVisible || sheet.open || byId('documentsSheet').open;
   }
 
