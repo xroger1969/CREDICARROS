@@ -7,7 +7,7 @@
   const sheet = $('documentsSheet');
   const opener = $('documentsOpen');
   const nameInput = $('documentsName');
-  // Keep the entire request together, including contact details, in one local package.
+  // Share the simulation PDF and original attachments directly; ZIP is optional.
   const phoneField = document.createElement('div');
   phoneField.className = 'field documents-name';
   const phoneLabel = document.createElement('label');
@@ -83,7 +83,7 @@
       '',
       ...(idAlternative.checked && !filesByCategory.get('identity').length ? ['Identidade: a confirmar presencialmente com o consultor.',''] : []),
       'Documentos selecionados:',
-      ...categories.filter(([id]) => filesByCategory.get(id).length).map(([id,label]) => label + ': ' + filesByCategory.get(id).length),
+      ...categories.filter(([id]) => filesByCategory.get(id).length).flatMap(([id,label]) => [label + ': ' + filesByCategory.get(id).length, ...filesByCategory.get(id).map(f => '  - ' + clean(f.name))]),
       ...(allFiles().length ? [] : ['Sem anexos selecionados.']),
       '',
       'A proposta final confirma todas as condições do financiamento.'
@@ -156,8 +156,8 @@
     return sim.valida ? JSON.stringify([quoteLines(sim), idConsent.checked, idAlternative.checked,
       categories.map(([id]) => filesByCategory.get(id).map(f=>[f.name,f.size,f.lastModified]))]) : '';
   }
-  function canSharePackage(file) {
-    try { return typeof navigator.share === 'function' && typeof navigator.canShare === 'function' && navigator.canShare({files:[file]}); }
+  function canShareFiles(files) {
+    try { return typeof navigator.share === 'function' && typeof navigator.canShare === 'function' && navigator.canShare({files}); }
     catch (_) { return false; }
   }
   function sync() {
@@ -177,15 +177,15 @@
     if (prepared && prepared.key !== packageKey(sim)) { prepared = null; savedPackage = false; }
     const valid = sim.valida && identityReady() && contactReady() && !sharing;
     share.disabled = !valid;
-    download.hidden = true;
-    download.disabled = true;
-    packageBtn.disabled = !valid || !prepared;
+    download.hidden = !prepared;
+    download.disabled = !valid || !prepared;
+    download.textContent = 'Guardar ZIP no dispositivo';
+    packageBtn.disabled = !valid;
     whatsApp.disabled = !valid || !savedPackage;
     const count = allFiles().length;
     $('documentsCounter').textContent = count + (count===1?' ficheiro selecionado':' ficheiros selecionados') + (count?' · '+sizeLabel(totalBytes()):'');
-    share.textContent = sharing ? 'A processar…' : prepared
-      ? (canSharePackage(prepared.file) ? 'Partilhar pedido completo (ZIP)' : 'Guardar pedido completo (ZIP)')
-      : 'Preparar pedido completo' + (count ? ' · ' + count + (count===1?' anexo':' anexos') : ' · sem anexos');
+    share.textContent = sharing ? 'A processar…' : 'Partilhar PDF' + (count ? ' + ' + count + (count===1?' anexo':' anexos') : ' da simulação') + ' (sem ZIP)';
+    packageBtn.textContent = prepared ? (canShareFiles([prepared.file]) ? 'Partilhar ZIP (opcional)' : 'Guardar ZIP (opcional)') : 'Preparar ZIP (opcional)';
   }
   function renderFiles(id) {
     const list = views.get(id);
@@ -271,27 +271,41 @@
       if (!sheet.open || version !== dialogVersion) return;
       if (!current().valida || key !== packageKey(current())) {say('Os dados mudaram. Prepare novamente o pedido completo.');return;}
       prepared = {key, file:zip}; savedPackage = false;
-      say('Pedido completo pronto: PDF com identificação, contactos, dados da viatura, simulação e '+selected.length+' documento(s) original(is). '+(canSharePackage(zip)?'Toque em Partilhar pedido completo, escolha WhatsApp e confirme o envio ao consultor.':'Toque em Guardar pedido completo e anexe o ZIP na conversa do consultor.'));
+      say('Pedido completo pronto: PDF com identificação, contactos, dados da viatura, simulação e '+selected.length+' documento(s) original(is). '+(canShareFiles([zip])?'Toque em Partilhar ZIP, escolha WhatsApp e confirme o envio ao consultor.':'Toque em Guardar ZIP e anexe-o na conversa do consultor.'));
     } catch (e) {
       if (sheet.open && version === dialogVersion) say('Não foi possível preparar o ficheiro completo. Verifique os anexos e tente novamente. Nenhum documento foi enviado.');
     } finally {sharing=false;sync();}
   }
-  share.addEventListener('click',async ()=>{
-    const sim=checkedSimulation();if(!sim||sharing)return;
-    if (!prepared || prepared.key !== packageKey(sim)) {prepared=null;savedPackage=false;await preparePackage(sim);return;}
-    const file = prepared.file;
-    if (!canSharePackage(file)) {savePrepared();return;}
+  async function shareFiles(files, isZip) {
+    const version = dialogVersion;
+    if (!canShareFiles(files)) {
+      say(isZip ? 'O navegador não permite partilhar o ZIP diretamente. Guarde-o e anexe-o na conversa.' : 'Este navegador não permite partilhar todos estes ficheiros em conjunto. Pode anexar os documentos manualmente ou usar o ZIP opcional abaixo.');
+      return;
+    }
     sharing=true;sync();say('');
     try {
-      // The ZIP is already prepared: invoke the native share sheet directly within the tap.
-      await navigator.share({files:[file]});
-      say('O pedido completo foi entregue à aplicação escolhida. Confirme o destinatário e que o ZIP foi efetivamente enviado no WhatsApp.');
+      // Invoke the system share sheet directly within the button tap.
+      await navigator.share({files});
+      if (sheet.open && version === dialogVersion) say(isZip
+        ? 'Partilha entregue à aplicação escolhida. Confirme o destinatário e que o ZIP foi efetivamente enviado no WhatsApp.'
+        : 'Partilha entregue à aplicação escolhida. Confirme o destinatário e que os '+files.length+' ficheiro(s) (PDF e anexos) aparecem no WhatsApp antes de enviar. Se faltar algum, anexe-o manualmente ou use o ZIP opcional.');
     } catch (e) {
-      say(e.name==='AbortError'?'Partilha cancelada. O pedido completo continua preparado.':'Não foi possível partilhar. Guarde o ZIP abaixo e anexe-o manualmente no WhatsApp.');
+      if (sheet.open && version === dialogVersion) say(e.name==='AbortError'?'Partilha cancelada. Os documentos continuam selecionados.':'Não foi possível partilhar estes ficheiros. Use os anexos manuais ou o ZIP opcional.');
     } finally {sharing=false;sync();}
+  }
+  share.addEventListener('click',async ()=>{
+    const sim=checkedSimulation();if(!sim||sharing)return;
+    const files=[buildPDF(sim),...allFiles()];
+    await shareFiles(files,false);
   });
-  packageBtn.addEventListener('click', () => {
-    const sim = checkedSimulation();
+  packageBtn.addEventListener('click', async () => {
+    const sim = checkedSimulation();if (!sim || sharing) return;
+    if (!prepared || prepared.key !== packageKey(sim)) {prepared=null;savedPackage=false;await preparePackage(sim);return;}
+    if (!canShareFiles([prepared.file])) {savePrepared();return;}
+    await shareFiles([prepared.file],true);
+  });
+  download.addEventListener('click', () => {
+    const sim=checkedSimulation();
     if (!sim || sharing || !prepared || prepared.key !== packageKey(sim)) return;
     savePrepared();
   });
