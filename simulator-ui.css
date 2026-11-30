@@ -150,6 +150,7 @@ input[type="range"]:disabled { opacity: .4; cursor: default; }
 .term-value small { font-size: inherit; font-weight: 500; }
 .term-value small::before { content: "·"; display: inline-block; margin-right: 7px; }
 .input-feedback { color: #8b3823; font-size: 13px; line-height: 1.5; margin-top: 16px; }
+.input-feedback[data-state="info"] { color: var(--muted); }
 .input-feedback:empty { display: none; }
 .suggestion-btn { width: 100%; min-height: 54px; margin-top: 12px; padding: 12px 14px; border: 1px solid #e7c492; border-radius: 15px; background: #fff9ec; color: #80511d; font-weight: 650; font-size: 13px; line-height: 1.45; }
 

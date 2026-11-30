@@ -71,6 +71,18 @@ const API_BASE = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.ho
       return Number.isFinite(value) && Math.abs(value * 100 - Math.round(value * 100)) < 0.00001;
     }
 
+    // The provider accepts discrete amounts. Round only the quote reference, never PVP or entry.
+    function roundedReference(amount, limits) {
+      const cents = Math.round(amount * 100);
+      const step = Math.round(limits.amountStep * 100);
+      if (!Number.isSafeInteger(cents) || !Number.isSafeInteger(step) || step <= 0 ||
+          amount < limits.minAmount || amount > limits.maxAmount) return null;
+      const first = Math.ceil(Math.round(limits.minAmount * 100) / step) * step;
+      const last = Math.floor(Math.round(limits.maxAmount * 100) / step) * step;
+      if (first > last) return null;
+      return Math.max(first, Math.min(last, Math.round(cents / step) * step)) / 100;
+    }
+
     function validateInputs() {
       const limits = getLimits();
       if (!limits) return { error: 'A aguardar as condições de simulação.' };
@@ -84,22 +96,18 @@ const API_BASE = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.ho
       if (amount < limits.minAmount || amount > limits.maxAmount) {
         return { error: 'O montante a financiar deve estar entre ' + formatEUR(limits.minAmount) + ' e ' + formatEUR(limits.maxAmount) + '.' };
       }
-      if (Math.round(amount * 100) % Math.round(limits.amountStep * 100) !== 0) {
-        const targetAmount = Math.floor(Math.round(amount * 100) / Math.round(limits.amountStep * 100)) * limits.amountStep;
-        const suggestedEntry = Math.round((price - targetAmount) * 100) / 100;
-        return {
-          error: 'O montante a financiar deve ser múltiplo de ' + formatEUR(limits.amountStep) + '. Os valores introduzidos não foram arredondados.',
-          suggestion: targetAmount >= limits.minAmount ? {
-            label: 'Usar entrada de ' + formatEUR(suggestedEntry) + ' · financiar ' + formatEUR(targetAmount),
-            action: () => { entrada.value = suggestedEntry.toFixed(2); updateMontante(); }
-          } : null
-        };
-      }
+      const reference = roundedReference(amount, limits);
+      if (reference === null) return { error: 'Não existe um montante de referência disponível para estes valores.' };
+      const rounded = Math.round(reference * 100) !== Math.round(amount * 100);
       const months = Number(prazo.value);
       if (!Number.isInteger(months) || months < limits.minMonths || months > limits.maxMonths || (months - limits.minMonths) % limits.monthStep !== 0) {
         return { error: 'Escolha um prazo entre ' + limits.minMonths + ' e ' + limits.maxMonths + ' meses, em intervalos de ' + limits.monthStep + ' meses.' };
       }
-      return { input: { amount, months, vehicleType: tipoViatura.value } };
+      return {
+        input: { amount: reference, months, vehicleType: tipoViatura.value },
+        requestedAmount: amount, rounded,
+        info: rounded ? 'Simulação de referência: ' + formatEUR(reference) + ' (pedido: ' + formatEUR(amount) + '). Preço e entrada mantidos. A prestação exata depende da proposta final.' : ''
+      };
     }
 
     function setSuggestion(suggestion) {
@@ -109,7 +117,8 @@ const API_BASE = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.ho
     }
 
     function showInputValidation(validation) {
-      feedback.textContent = validation.error || '';
+      feedback.textContent = validation.error || validation.info || '';
+      feedback.dataset.state = validation.error ? 'error' : 'info';
       setSuggestion(validation.suggestion);
     }
 
@@ -310,12 +319,14 @@ const API_BASE = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.ho
     }
 
     function calcSimulacao() {
+      const validation = validateInputs();
       const valid = isQuoteCurrent();
       const quote = valid ? currentQuote : null;
       return {
         valida: valid,
         motivoInvalido: valid ? '' : (validateInputs().error || 'Atualize os valores e aguarde a confirmação da simulação antes de pedir contacto.'),
-        montante: getMontante(), ano: getAnoViatura(), meses: Number(prazo.value),
+        montante: getMontante(), montanteReferencia: validation.input?.amount ?? null,
+        arredondado: Boolean(validation.rounded), ano: getAnoViatura(), meses: Number(prazo.value),
         prazoMaximo: quote?.limits?.maxMonths || getLimits()?.maxMonths || null,
         prestacao: quote?.payment || 0, tan: quote?.tan ?? null, taeg: quote?.taeg ?? null, mtic: quote?.mtic || 0,
         quote
@@ -343,6 +354,7 @@ const API_BASE = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.ho
         canal_preferido: 'WhatsApp', whatsapp_api_pronto: true,
         simulacao_valida: simulacao.valida, motivo_invalido: simulacao.motivoInvalido,
         pvp: Number(pvp.value || 0), entrada: Number(entrada.value || 0), montante: simulacao.montante,
+        montante_referencia: simulacao.montanteReferencia, simulacao_referencia: simulacao.arredondado,
         ano_viatura: simulacao.ano, prazo_meses: simulacao.meses, prazo_maximo_meses: simulacao.prazoMaximo,
         prestacao_estimada: simulacao.prestacao,
         tan_percentagem: quote ? displayPercent(quote.display.tan) : null,
@@ -393,9 +405,10 @@ const API_BASE = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.ho
         'PVP: ' + formatEUR(payload.pvp),
         'Entrada inicial: ' + formatEUR(payload.entrada),
         'Montante a financiar: ' + formatEUR(payload.montante),
+        ...(payload.simulacao_referencia ? ['Prestação calculada sobre o montante de referência: ' + formatEUR(payload.montante_referencia) + ' (não é uma cotação exata para o pedido).'] : []),
         'Ano da viatura: ' + (payload.ano_viatura || 'Não indicado'),
         'Prazo: ' + payload.prazo_meses + ' meses',
-        'Prestação estimada: ' + formatEUR(payload.prestacao_estimada),
+        (payload.simulacao_referencia ? 'Prestação de referência: ' : 'Prestação estimada: ') + formatEUR(payload.prestacao_estimada),
         'TAN: ' + payload.tan_percentagem.toFixed(2).replace('.', ',') + '%',
         'TAEG: ' + (payload.taeg_percentagem !== null
           ? payload.taeg_percentagem.toFixed(2).replace('.', ',') + '%'
@@ -448,7 +461,8 @@ const API_BASE = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.ho
       const limits = getLimits();
       if (!limits) return;
       const previous = getMontante();
-      const next = Number.isFinite(previous) ? previous + direction * limits.amountStep : limits.minAmount;
+      const base = Number.isFinite(previous) ? roundedReference(previous, limits) : null;
+      const next = base !== null ? Math.round((base + direction * limits.amountStep) * 100) / 100 : limits.minAmount;
       if (next < limits.minAmount || next > limits.maxAmount) return;
       pvp.value = (next + Number(entrada.value || 0)).toFixed(2);
       updateMontante();

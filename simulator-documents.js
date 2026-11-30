@@ -40,7 +40,9 @@
   const clean = s => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim();
   const current = () => typeof calcSimulacao === 'function' ? calcSimulacao() : {valida:false};
   function context(sim) {
-    return formatEUR(sim.montante) + ' financiados · ' + sim.meses + ' meses';
+    return sim.arredondado
+      ? formatEUR(sim.montanteReferencia) + ' de referência · ' + sim.meses + ' meses (pedido: ' + formatEUR(sim.montante) + ')'
+      : formatEUR(sim.montante) + ' financiados · ' + sim.meses + ' meses';
   }
   function quoteLines(sim) {
     const q = sim.quote;
@@ -53,8 +55,9 @@
       'Preço: ' + formatEUR(Number(pvp.value)),
       'Entrada: ' + formatEUR(Number(entrada.value || 0)),
       'Montante a financiar: ' + formatEUR(sim.montante),
+      ...(sim.arredondado ? ['Montante de referência: ' + formatEUR(sim.montanteReferencia), 'Valores financeiros de referência, não exatos para o montante pedido.'] : []),
       'Prazo: ' + sim.meses + ' meses',
-      'Mensalidade estimada: ' + q.display.payment,
+      (sim.arredondado ? 'Mensalidade de referência: ' : 'Mensalidade estimada: ') + q.display.payment,
       'TAN: ' + q.display.tan,
       'TAEG: ' + q.display.taeg,
       'MTIC: ' + q.display.mtic,

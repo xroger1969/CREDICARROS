@@ -44,8 +44,12 @@
     quoteCard.dataset.quoteState = status.dataset.state || 'idle';
     quoteCard.classList.toggle('long-payment', payment.textContent.trim().length > 8);
     byId('contactPayment').textContent = valid ? payment.textContent : '—';
-    byId('contactQuoteHint').textContent = valid ? '' : 'Atualize a simulação para confirmar os valores antes de enviar o pedido.';
-    byId('dockLabel').textContent = status.dataset.state === 'loading' ? 'A consultar…' : valid ? 'Por mês' : 'Confirme os valores';
+    const validation = typeof validateInputs === 'function' ? validateInputs() : {};
+    const reference = valid && validation.rounded;
+    const heading = byId('summaryCard').querySelector('.quote-heading h2');
+    if (heading) heading.textContent = reference ? 'Mensalidade de referência' : 'A sua mensalidade';
+    byId('contactQuoteHint').textContent = valid ? (reference ? validation.info : '') : 'Atualize a simulação para confirmar os valores antes de enviar o pedido.';
+    byId('dockLabel').textContent = status.dataset.state === 'loading' ? 'A consultar…' : valid ? (reference ? 'Referência / mês' : 'Por mês') : 'Confirme os valores';
     dock.hidden = !mobile.matches || !byId('pvp').value.trim() || quoteVisible || sheet.open;
   }
 
