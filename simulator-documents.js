@@ -5,7 +5,7 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const sheet = $('documentsSheet');
-  const opener = $('documentsOpen');
+  const opener = $('contactOpen');
   const nameInput = $('documentsName');
   // Share the simulation PDF and original attachments directly; ZIP is optional.
   const phoneField = document.createElement('div');
@@ -325,10 +325,11 @@
     phoneInput.value = $('clienteTelefone').value.trim().slice(0,32);
     say(''); sheet.showModal(); sheet.scrollTop=0; document.body.classList.add('sheet-open'); sync();
   }
-  opener.addEventListener('click',openDocuments);
-  $('dockDocuments').addEventListener('click',openDocuments);
+  // Compatibility with a previously cached page; the current page has one entry point.
+  $('documentsOpen')?.addEventListener('click',openDocuments);
+  $('dockDocuments')?.addEventListener('click',openDocuments);
   $('contactDocuments').addEventListener('click',() => {
-    if (sharing) return;
+    if (sharing || $('leadBtn').disabled) return;
     const contact = $('contactSheet');
     if (!contact.open) return;
     const payload = getLeadPayload();
