@@ -25,11 +25,11 @@
   <meta name="twitter:description" content="Simulação indicativa de financiamento automóvel." />
   <meta name="twitter:image" content="https://xroger1969.github.io/CREDICARROS/credicarros-social.png" />
   <link rel="stylesheet" href="./simulator-ui.css?v=20261130-vehicle" />
-  <link rel="stylesheet" href="./simulator-documents.css?v=20261129v3" />
+  <link rel="stylesheet" href="./simulator-documents.css?v=20261130-botao-unico" />
   <script src="./simulator-core.js?v=20261130-vehicle" defer></script>
-  <script src="./simulator-ui.js?v=20261130-harmonized" defer></script>
+  <script src="./simulator-ui.js?v=20261130-botao-unico" defer></script>
   <script src="./simulator-package.js?v=20261129v2" defer></script>
-  <script src="./simulator-documents.js?v=20261130-sem-zip" defer></script>
+  <script src="./simulator-documents.js?v=20261130-botao-unico" defer></script>
 </head>
 <body>
   <div class="page">
@@ -95,8 +95,7 @@
           </div>
           <p class="quote-status" id="quoteStatus" data-state="loading" role="status" aria-live="polite">A carregar as condições…</p>
         </section>
-        <button class="primary-btn" id="contactOpen" type="button" aria-haspopup="dialog" disabled>Pedir contacto <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-        <button class="documents-open" id="documentsOpen" type="button" aria-haspopup="dialog"><span class="documents-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg></span><span><strong>Enviar documentos</strong><small>Partilhe a simulação, contactos e documentos originais</small></span><span aria-hidden="true">→</span></button>
+        <button class="primary-btn simulation-action" id="contactOpen" type="button" aria-haspopup="dialog" disabled><span class="simulation-action-copy"><strong>Enviar simulação</strong><small>Com ou sem documentos</small></span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <details class="info-details quote-details">
           <summary>Condições da simulação</summary>
           <p>Simulação indicativa, sujeita a análise e aprovação. A proposta final confirma a prestação, as taxas, os encargos e as restantes condições do financiamento.</p>
@@ -108,10 +107,10 @@
     </main>
     <footer class="page-note">Simulação indicativa. Sujeita a análise e aprovação.</footer>
   </div>
-  <div class="mobile-dock" id="mobileDock" hidden aria-label="Resumo da prestação"><div class="dock-amount"><small id="dockLabel">Por mês</small><strong id="prestacaoLabel">—</strong></div><button type="button" class="dock-btn" id="dockContact" aria-haspopup="dialog" disabled>Contactar <span aria-hidden="true">→</span></button><button type="button" id="dockDocuments" class="dock-documents" aria-haspopup="dialog" aria-label="Enviar documentos" title="Enviar documentos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h8"/></svg></button></div>
+  <div class="mobile-dock" id="mobileDock" hidden aria-label="Resumo da prestação"><div class="dock-amount"><small id="dockLabel">Por mês</small><strong id="prestacaoLabel">—</strong></div><button type="button" class="dock-btn" id="dockContact" aria-haspopup="dialog" disabled>Enviar simulação <span aria-hidden="true">→</span></button></div>
   <dialog class="contact-sheet" id="contactSheet" aria-labelledby="contactTitle">
-    <div class="sheet-header"><h2 id="contactTitle">Fale com o Carlos</h2><button class="close-btn" id="contactClose" type="button" aria-label="Fechar formulário de contacto"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
-    <p class="sheet-intro">Avance com o pedido completo de financiamento, incluindo os documentos, ou peça apenas informações.</p>
+    <div class="sheet-header"><h2 id="contactTitle">Enviar simulação</h2><button class="close-btn" id="contactClose" type="button" aria-label="Fechar formulário de contacto"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+    <p class="sheet-intro">Preencha os seus contactos e escolha como pretende enviar a simulação pelo WhatsApp. Os documentos são opcionais.</p>
     <div class="contact-quote"><strong id="contactPayment">—</strong><span> / mês</span></div>
     <div class="lead-form" aria-label="Dados para contacto por WhatsApp">
       <div class="field"><label for="clienteNome">Nome</label><input type="text" id="clienteNome" autocomplete="name" placeholder="O seu nome" /></div>
@@ -120,8 +119,12 @@
       <label class="consent" for="consentimentoWhatsApp"><input type="checkbox" id="consentimentoWhatsApp" /><span>Autorizo o contacto por WhatsApp ou telefone sobre esta simulação de crédito automóvel.</span></label>
     </div>
     <p class="contact-quote-hint" id="contactQuoteHint" role="status"></p>
-    <button class="primary-btn" id="contactDocuments" type="button" aria-haspopup="dialog">Avançar com simulação e documentos</button>
-    <button class="documents-secondary contact-documents" id="leadBtn" type="button" disabled>Pedir apenas informações (sem anexos)</button>
+    <div class="contact-choices">
+      <p class="contact-choices-hint">Escolha uma das duas opções:</p>
+      <button class="primary-btn" id="leadBtn" type="button" disabled>Enviar simulação e pedir contacto</button>
+      <button class="documents-secondary contact-documents" id="contactDocuments" type="button" aria-haspopup="dialog" disabled>Enviar simulação com documentos</button>
+      <p class="contact-choices-hint">Pode enviar os documentos mais tarde, se preferir.</p>
+    </div>
   </dialog>
   <dialog class="contact-sheet documents-sheet" id="documentsSheet" aria-labelledby="documentsTitle">
     <div class="sheet-header"><div><p class="documents-kicker">PEDIDO DE FINANCIAMENTO</p><h2 id="documentsTitle">Os seus documentos</h2></div><button class="close-btn" id="documentsClose" type="button" aria-label="Fechar documentos">×</button></div>
