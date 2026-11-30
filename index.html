@@ -26,10 +26,10 @@
   <meta name="twitter:image" content="https://xroger1969.github.io/CREDICARROS/credicarros-social.png" />
   <link rel="stylesheet" href="./simulator-ui.css?v=20261130-vehicle" />
   <link rel="stylesheet" href="./simulator-documents.css?v=20261130-botao-unico" />
-  <script src="./simulator-core.js?v=20261130-vehicle" defer></script>
+  <script src="./simulator-core.js?v=20261130-contacto-financiamento" defer></script>
   <script src="./simulator-ui.js?v=20261130-botao-unico" defer></script>
   <script src="./simulator-package.js?v=20261129v2" defer></script>
-  <script src="./simulator-documents.js?v=20261130-botao-unico" defer></script>
+  <script src="./simulator-documents.js?v=20261130-contacto-financiamento" defer></script>
 </head>
 <body>
   <div class="page">
@@ -95,7 +95,7 @@
           </div>
           <p class="quote-status" id="quoteStatus" data-state="loading" role="status" aria-live="polite">A carregar as condições…</p>
         </section>
-        <button class="primary-btn simulation-action" id="contactOpen" type="button" aria-haspopup="dialog" disabled><span class="simulation-action-copy"><strong>Enviar simulação</strong><small>Com ou sem documentos</small></span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button class="primary-btn simulation-action" id="contactOpen" type="button" aria-haspopup="dialog" disabled><span class="simulation-action-copy"><strong>Pedir contacto / Financiamento</strong><small>Viatura e simulação incluídas</small></span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <details class="info-details quote-details">
           <summary>Condições da simulação</summary>
           <p>Simulação indicativa, sujeita a análise e aprovação. A proposta final confirma a prestação, as taxas, os encargos e as restantes condições do financiamento.</p>
@@ -107,12 +107,14 @@
     </main>
     <footer class="page-note">Simulação indicativa. Sujeita a análise e aprovação.</footer>
   </div>
-  <div class="mobile-dock" id="mobileDock" hidden aria-label="Resumo da prestação"><div class="dock-amount"><small id="dockLabel">Por mês</small><strong id="prestacaoLabel">—</strong></div><button type="button" class="dock-btn" id="dockContact" aria-haspopup="dialog" disabled>Enviar simulação <span aria-hidden="true">→</span></button></div>
+  <div class="mobile-dock" id="mobileDock" hidden aria-label="Resumo da prestação"><div class="dock-amount"><small id="dockLabel">Por mês</small><strong id="prestacaoLabel">—</strong></div><button type="button" class="dock-btn" id="dockContact" aria-haspopup="dialog" disabled>Pedir contacto / Financiamento <span aria-hidden="true">→</span></button></div>
   <dialog class="contact-sheet" id="contactSheet" aria-labelledby="contactTitle">
-    <div class="sheet-header"><h2 id="contactTitle">Enviar simulação</h2><button class="close-btn" id="contactClose" type="button" aria-label="Fechar formulário de contacto"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
-    <p class="sheet-intro">Preencha os seus contactos e escolha como pretende enviar a simulação pelo WhatsApp. Os documentos são opcionais.</p>
+    <div class="sheet-header"><h2 id="contactTitle">Pedir contacto / Financiamento</h2><button class="close-btn" id="contactClose" type="button" aria-label="Fechar formulário de contacto"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+    <p class="sheet-intro">Escolha se pretende ser contactado ou avançar com o financiamento. A viatura de interesse e a simulação serão incluídas em ambas as opções.</p>
     <div class="contact-quote"><strong id="contactPayment">—</strong><span> / mês</span></div>
     <div class="lead-form" aria-label="Dados para contacto por WhatsApp">
+      <p class="contact-quote-hint" id="contactVehicleSummary" hidden></p>
+      <div class="field" id="interestVehicleField"><label for="interestVehicle">Viatura de interesse (marca e modelo)</label><input type="text" id="interestVehicle" maxlength="160" placeholder="Ex.: Peugeot e-2008" required /></div>
       <div class="field"><label for="clienteNome">Nome</label><input type="text" id="clienteNome" autocomplete="name" placeholder="O seu nome" /></div>
       <div class="field"><label for="clienteTelefone">Telemóvel</label><input type="tel" id="clienteTelefone" autocomplete="tel" inputmode="tel" placeholder="O seu número de telemóvel" /></div>
       <details class="extra-details"><summary>Adicionar ano da viatura</summary><div class="field"><label for="anoViatura">Ano da viatura (opcional)</label><input type="number" id="anoViatura" step="1" inputmode="numeric" placeholder="Ex.: 2022" /><small>A elegibilidade da viatura é confirmada na análise.</small></div></details>
@@ -121,25 +123,25 @@
     <p class="contact-quote-hint" id="contactQuoteHint" role="status"></p>
     <div class="contact-choices">
       <p class="contact-choices-hint">Escolha uma das duas opções:</p>
-      <button class="primary-btn" id="leadBtn" type="button" disabled>Enviar simulação e pedir contacto</button>
-      <button class="documents-secondary contact-documents" id="contactDocuments" type="button" aria-haspopup="dialog" disabled>Enviar simulação com documentos</button>
-      <p class="contact-choices-hint">Pode enviar os documentos mais tarde, se preferir.</p>
+      <button class="primary-btn" id="leadBtn" type="button" disabled>Pedir contacto (sem documentos)</button>
+      <button class="documents-secondary contact-documents" id="contactDocuments" type="button" aria-haspopup="dialog" disabled>Pedir financiamento</button>
+      <p class="contact-choices-hint">Ambas as opções incluem a viatura e a simulação. No financiamento, pode anexar os documentos ou apresentá-los mais tarde.</p>
     </div>
   </dialog>
   <dialog class="contact-sheet documents-sheet" id="documentsSheet" aria-labelledby="documentsTitle">
-    <div class="sheet-header"><div><p class="documents-kicker">PEDIDO DE FINANCIAMENTO</p><h2 id="documentsTitle">Os seus documentos</h2></div><button class="close-btn" id="documentsClose" type="button" aria-label="Fechar documentos">×</button></div>
+    <div class="sheet-header"><div><p class="documents-kicker">PEDIDO DE FINANCIAMENTO</p><h2 id="documentsTitle">Documentos do financiamento</h2></div><button class="close-btn" id="documentsClose" type="button" aria-label="Fechar documentos">×</button></div>
     <p class="sheet-intro">Reúna todos os dados e documentos num único pedido, sem necessidade de ZIP. A identificação do titular é obrigatória para o processo de financiamento. Anexe o documento de identificação ou escolha a verificação presencial com o consultor. Os restantes documentos podem ser completados mais tarde.</p>
     <div class="documents-quote"><small>SIMULAÇÃO ATUAL</small><strong id="documentsPayment">—</strong><p id="documentsQuoteInfo" role="status">Faça uma simulação antes de partilhar.</p><button class="documents-secondary" type="button" id="documentsRefresh" hidden>Atualizar simulação</button></div>
     <div class="field documents-name"><label for="documentsName">Nome</label><input id="documentsName" type="text" autocomplete="name" maxlength="100" placeholder="O seu nome" /></div>
     <div class="documents-list" id="documentsList"></div>
     <p class="documents-note">PDF, JPG, PNG e HEIC/HEIF. Até 10 MB por ficheiro e 25 MB no total. Os documentos do cônjuge ou segundo titular só são aplicáveis quando este integra o pedido.</p>
     <label class="consent documents-id-consent" id="documentsIdConsentWrap" hidden><input type="checkbox" id="documentsIdConsent" /><span>Confirmo que a reprodução dos documentos de identificação anexados foi autorizada pelos respetivos titulares, quando legalmente aplicável.</span></label>
-    <label class="consent documents-id-consent" id="documentsAlternativeWrap"><input type="checkbox" id="documentsAlternative" /><span>Prefiro apresentar presencialmente o meu documento de identificação ao consultor, sem enviar uma cópia. A identidade terá de ser confirmada antes de prosseguir com o processo.</span></label>
+    <label class="consent documents-id-consent" id="documentsAlternativeWrap"><input type="checkbox" id="documentsAlternative" /><span>Prefiro apresentar o documento de identificação ao consultor mais tarde, presencialmente, sem enviar uma cópia. A identidade terá de ser confirmada antes de prosseguir com o processo.</span></label>
     <p id="documentsIdentityStatus" class="documents-identity-status" role="status" aria-live="polite"></p>
     <div class="documents-counter" id="documentsCounter" aria-live="polite">0 ficheiros selecionados</div>
     <p class="documents-feedback" id="documentsFeedback" role="status" aria-live="polite"></p>
     <p class="documents-note documents-privacy"><strong>Privacidade:</strong> os ficheiros são selecionados no seu dispositivo e não são enviados nem guardados neste site. Só serão partilhados quando escolher e confirmar o destinatário na aplicação de partilha. Confirme que é o consultor pretendido. O PDF da simulação e os documentos originais são partilhados diretamente, sem ZIP. Pode criar um ZIP opcional. Fechar esta janela limpa a seleção.</p>
-    <button class="primary-btn documents-share" id="documentsShare" type="button" disabled>Partilhar PDF e anexos (sem ZIP)</button>
+    <button class="primary-btn documents-share" id="documentsShare" type="button" disabled>Partilhar pedido de financiamento</button>
     <div id="documentsFallback" class="documents-fallback">
       <p class="documents-note">Alternativa opcional: se a partilha direta não funcionar, reúna o PDF e os documentos num ZIP. A ligação para a conversa do WhatsApp só envia texto; confirme sempre todos os anexos antes de enviar. O ZIP não é encriptado; elimine a cópia local quando deixar de precisar dela.</p>
       <button class="documents-secondary documents-package" id="documentsPackage" type="button" disabled>Preparar ZIP (opcional)</button>
