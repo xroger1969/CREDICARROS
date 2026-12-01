@@ -31,7 +31,7 @@
   <script src="./simulator-ui.js?v=20261130-eletrigo-contacto" defer></script>
   <script src="./simulator-package.js?v=20261129v2" defer></script>
   <script defer src="./documentos-privados.js"></script>
-  <script src="./simulator-documents.js?v=20261201-privado" defer></script>
+  <script src="./simulator-documents.js?v=20261201-envio-livre" defer></script>
 </head>
 <body>
   <div class="page">
@@ -132,14 +132,13 @@
   </dialog>
   <dialog class="contact-sheet documents-sheet" id="documentsSheet" aria-labelledby="documentsTitle">
     <div class="sheet-header"><div><p class="documents-kicker">PEDIDO DE FINANCIAMENTO</p><h2 id="documentsTitle">Documentos do financiamento</h2></div><button class="close-btn" id="documentsClose" type="button" aria-label="Fechar documentos">×</button></div>
-    <p class="sheet-intro">Anexe o documento de identificação ou escolha a verificação presencial com o Carlos. Pode juntar os restantes documentos agora ou entregá-los mais tarde.</p>
+    <p class="sheet-intro">Junte os documentos que já tem. Pode enviar o pedido agora e entregar os restantes ao Carlos mais tarde.</p>
     <div class="documents-quote"><small>SIMULAÇÃO ATUAL</small><strong id="documentsPayment">—</strong><p id="documentsQuoteInfo" role="status">Faça uma simulação antes de partilhar.</p><button class="documents-secondary" type="button" id="documentsRefresh" hidden>Atualizar simulação</button></div>
     <div class="field documents-name"><label for="documentsName">Nome</label><input id="documentsName" type="text" autocomplete="name" maxlength="100" placeholder="O seu nome" /></div>
     <div class="documents-list" id="documentsList"></div>
     <p class="documents-note">PDF, JPG, PNG e HEIC/HEIF. Até 10 MB por ficheiro e 25 MB no total. Os documentos do cônjuge ou segundo titular só são aplicáveis quando este integra o pedido.</p>
     <label class="consent documents-id-consent" id="documentsIdConsentWrap" hidden><input type="checkbox" id="documentsIdConsent" /><span>Confirmo que a reprodução dos documentos de identificação anexados foi autorizada pelos respetivos titulares, quando legalmente aplicável.</span></label>
-    <label class="consent documents-id-consent" id="documentsAlternativeWrap"><input type="checkbox" id="documentsAlternative" /><span>Prefiro apresentar o documento de identificação ao consultor mais tarde, presencialmente, sem enviar uma cópia. A identidade terá de ser confirmada antes de prosseguir com o processo.</span></label>
-    <p id="documentsIdentityStatus" class="documents-identity-status" role="status" aria-live="polite"></p>
+    <p id="documentsIdentityStatus" hidden class="documents-identity-status" role="status" aria-live="polite"></p>
     <div class="documents-counter" id="documentsCounter" aria-live="polite">0 ficheiros selecionados</div>
     <p class="documents-feedback" id="documentsFeedback" role="status" aria-live="polite"></p>
     <label class="consent"><input type="checkbox" id="documentsStorageConsent"><span>Autorizo que a simulação e os documentos selecionados fiquem guardados durante sete dias para consulta pelo Carlos Vasconcelos. Depois são eliminados automaticamente.</span></label>

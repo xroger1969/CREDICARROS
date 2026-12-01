@@ -31,14 +31,13 @@
   const whatsApp = $('documentsWhatsApp');
   const refresh = $('documentsRefresh');
   const idConsent = $('documentsIdConsent');
-  const idAlternative = $('documentsAlternative');
-  const identityReady = () => filesByCategory.get('identity').length > 0 ? idConsent.checked : idAlternative.checked;
+  const identityReady = () => !filesByCategory.get('identity').length || idConsent.checked;
   const maxFile = 10 * 1024 * 1024;
   const maxTotal = 25 * 1024 * 1024;
   const maxCount = 20;
   const allowed = /\.(pdf|jpe?g|png|heic|heif)$/i;
   const categories = [
-    ['identity','Documento de identificação · obrigatório','Cartão de Cidadão ou documento equivalente. Anexe apenas se autorizar a cópia; em alternativa, confirme a identidade presencialmente.'],
+    ['identity','Documento de identificação','Cartão de Cidadão ou documento equivalente. Pode entregá-lo mais tarde.'],
     ['iban','Comprovativo de IBAN','Documento bancário que identifique o titular.'],
     ['income','Comprovativos de rendimentos','Os três últimos recibos de vencimento, ou equivalente.'],
     ['tax','Última declaração de IRS','Ou comprovativo/código de validação, quando aplicável.'],
@@ -82,7 +81,6 @@
       'MTIC: ' + q.display.mtic,
       'Consulta: ' + dateFormatter.format(new Date(q.retrievedAt)),
       '',
-      ...(idAlternative.checked && !filesByCategory.get('identity').length ? ['Identidade: a confirmar presencialmente com o consultor.',''] : []),
       'Documentos selecionados:',
       ...categories.filter(([id]) => filesByCategory.get(id).length).flatMap(([id,label]) => [label + ': ' + filesByCategory.get(id).length, ...(linkMode === 'pdf' ? filesByCategory.get(id).map(f => '  - ' + clean(f.name)) : [])]),
       ...(allFiles().length ? [] : ['Sem anexos selecionados.']),
@@ -155,7 +153,7 @@
   }
 
   function packageKey(sim) {
-    return sim.valida ? JSON.stringify([quoteLines(sim), idConsent.checked, idAlternative.checked,
+    return sim.valida ? JSON.stringify([quoteLines(sim), idConsent.checked,
       categories.map(([id]) => filesByCategory.get(id).map(f=>[f.name,f.size,f.lastModified]))]) : '';
   }
   function canShareFiles(files) {
@@ -172,11 +170,9 @@
     const identity = filesByCategory.get('identity').length > 0;
     $('documentsIdConsentWrap').hidden = !identity;
     if (!identity) idConsent.checked = false;
-    if (identity) idAlternative.checked = false;
-    $('documentsAlternativeWrap').hidden = identity;
     const status = $('documentsIdentityStatus');
-    status.textContent = identity ? (idConsent.checked ? 'Documento de identificação selecionado.' : 'Confirme a autorização para partilhar a cópia.') : (idAlternative.checked ? 'Identificação pendente de verificação presencial.' : 'Anexe o documento de identificação ou escolha a verificação presencial.');
-    status.dataset.ready = String(identityReady());
+    status.textContent = identity && !idConsent.checked ? 'Confirme a autorização para partilhar a cópia ou retire o documento para continuar.' : '';
+    status.hidden = !status.textContent;
     const files = allFiles();
     const count = files.length;
     const valid = sheet.open && sim.valida && identityReady() && contactReady();
@@ -241,7 +237,6 @@
   }
   for (const [id,label,description] of categories) {
     const item=document.createElement('section'); item.className='documents-item';
-    if (id==='identity') item.classList.add('documents-required');
     const head=document.createElement('div'); head.className='documents-item-head';
     const info=document.createElement('div'); info.className='documents-item-info';
     const title=document.createElement('strong'); title.textContent=label;
@@ -261,7 +256,7 @@
     const sim=current();
     if (!sim.valida) {say('A simulação expirou. Atualize os valores antes de continuar.');sync();return null;}
     if (requireConsent && !contactReady()) {say('Confirme a viatura de interesse, os contactos e a autorização de contacto.');sync();return null;}
-    if (requireConsent && !identityReady()) {say('Anexe o documento de identificação e autorize a cópia, ou escolha a verificação presencial.');sync();return null;}
+    if (requireConsent && !identityReady()) {say('Autorize a cópia do documento de identificação ou retire esse anexo para continuar.');sync();return null;}
     return sim;
   }
   function saveFile(file) {
@@ -367,12 +362,11 @@
     dialogVersion += 1;
     filesByCategory.forEach((_,id)=>{filesByCategory.set(id,[]);renderFiles(id);});
     lastHandoff=null;
-    $('documentsStorageConsent').checked=false;nameInput.value='';phoneInput.value='';idConsent.checked=false;idAlternative.checked=false;say('');
+    $('documentsStorageConsent').checked=false;nameInput.value='';phoneInput.value='';idConsent.checked=false;say('');
     document.body.classList.remove('sheet-open');sync();(documentOpener.closest('[hidden]') ? opener : documentOpener).focus({preventScroll:true});
   });
   [nameInput,phoneInput].forEach(input=>input.addEventListener('input',()=>{lastHandoff=null;say('');sync();}));
   idConsent.addEventListener('change',()=>{lastHandoff=null;say('');sync();});
-  idAlternative.addEventListener('change',()=>{lastHandoff=null;say('');sync();});
   refresh.addEventListener('click',()=>{$('refreshBtn').click();sync();});
   const updates=new MutationObserver(sync);
   for(const id of ['prestacaoResumo','quoteStatus'])updates.observe($(id),{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['data-state']});
