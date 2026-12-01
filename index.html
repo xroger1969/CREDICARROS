@@ -30,7 +30,8 @@
   <script src="./simulator-core.js?v=20261201-documentos" defer></script>
   <script src="./simulator-ui.js?v=20261130-eletrigo-contacto" defer></script>
   <script src="./simulator-package.js?v=20261129v2" defer></script>
-  <script src="./simulator-documents.js?v=20261201-documentos" defer></script>
+  <script defer src="./documentos-privados.js"></script>
+  <script src="./simulator-documents.js?v=20261201-privado" defer></script>
 </head>
 <body>
   <div class="page">
@@ -141,12 +142,12 @@
     <p id="documentsIdentityStatus" class="documents-identity-status" role="status" aria-live="polite"></p>
     <div class="documents-counter" id="documentsCounter" aria-live="polite">0 ficheiros selecionados</div>
     <p class="documents-feedback" id="documentsFeedback" role="status" aria-live="polite"></p>
-    <p class="documents-note documents-privacy">Os documentos são preparados no seu dispositivo. O ZIP fica guardado sem encriptação. Pode eliminá-lo após o envio. Fechar este formulário limpa a seleção.</p>
-    <p class="documents-note" id="documentsInstructions">Na conversa com o Carlos, escolha «Documento» e anexe o PDF guardado antes de enviar.</p>
-    <button class="primary-btn documents-share" id="documentsWhatsApp" type="button" aria-describedby="documentsInstructions" disabled>Guardar PDF e abrir WhatsApp do Carlos</button>
+    <label class="consent"><input type="checkbox" id="documentsStorageConsent"><span>Autorizo que a simulação e os documentos selecionados fiquem guardados durante sete dias para consulta pelo Carlos Vasconcelos. Depois são eliminados automaticamente.</span></label>
+    <p class="documents-note" id="documentsInstructions">A conversa com o Carlos abre com o resumo e uma ligação privada. Confirme o envio no WhatsApp.</p>
+    <button class="primary-btn documents-share" id="documentsWhatsApp" type="button" aria-describedby="documentsInstructions" disabled>Enviar pedido ao Carlos</button>
     <div id="documentsRecovery" class="documents-fallback" hidden>
       <button class="documents-secondary" id="documentsDownload" type="button">Voltar a guardar o ficheiro</button>
-      <a class="documents-secondary documents-chat-link" id="documentsChatLink" target="_blank" rel="noopener noreferrer">Abrir apenas a conversa com o Carlos</a>
+      <a class="documents-secondary documents-chat-link" id="documentsChatLink" rel="noreferrer">Abrir conversa com o Carlos</a>
     </div>
     <details class="extra-details" id="documentsOtherOptions" hidden>
       <summary>Outras opções de partilha</summary>

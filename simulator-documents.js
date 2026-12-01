@@ -1,6 +1,3 @@
-
-// Documents are held only in the current dialog's memory.
-// Files are never posted to the credit API, CRM, Make or GitHub.
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -186,17 +183,13 @@
     const reading = files.some(file => !attachmentBytes.has(file));
     const failed = files.some(file => attachmentBytes.get(file) === null);
     const ready = valid && !reading && !failed && !sharing;
-    whatsApp.disabled = !ready;
-    whatsApp.textContent = reading ? 'A preparar anexos…' : count
-      ? 'Partilhar pedido com documentos'
-      : 'Guardar PDF e abrir WhatsApp do Carlos';
+    whatsApp.disabled = !ready || !$('documentsStorageConsent').checked;
+    whatsApp.textContent = sharing ? 'A preparar o pedido…' : reading ? 'A preparar anexos…' : 'Enviar pedido ao Carlos';
     $('documentsInstructions').textContent = failed
       ? 'Não foi possível ler um dos anexos. Retire-o e volte a selecioná-lo.'
-      : count
-        ? 'Escolha WhatsApp e depois Carlos (+351 918 404 101). Confirme o ficheiro na pré-visualização antes de enviar. O resumo segue também dentro do PDF.'
-        : 'Na conversa com o Carlos, escolha «Documento» e anexe o PDF guardado antes de enviar.';
+      : 'A conversa com o Carlos abre com o resumo e uma ligação privada. Confirme o envio no WhatsApp.';
     if (lastHandoff && (!valid || lastHandoff.key !== packageKey(sim))) lastHandoff = null;
-    $('documentsRecovery').hidden = !lastHandoff;
+    $('documentsRecovery').hidden = !lastHandoff || sharing;
     if (!lastHandoff) chatLink.removeAttribute('href');
     download.disabled = !ready;
     download.textContent = count ? 'Guardar ZIP com todos os documentos' : 'Voltar a guardar o PDF';
@@ -321,33 +314,31 @@
     const sim = checkedSimulation();
     if (sim && lastHandoff && lastHandoff.key === packageKey(sim)) saveFile(lastHandoff.file);
   });
-  whatsApp.addEventListener('click', () => {
+  $('documentsStorageConsent').addEventListener('change',()=>{lastHandoff=null;sync();});
+  whatsApp.addEventListener('click', async () => {
     const sim = checkedSimulation();
     if (!sim || whatsApp.disabled) return;
+    if (lastHandoff?.uploaded) { chatLink.click(); return; }
+    const version = dialogVersion;
+    const key = packageKey(sim);
+    const message = ['Olá Carlos, gostaria de avançar com o pedido de financiamento.', '', ...quoteLines(sim)].join('\n');
+    const chat = text => 'https://wa.me/' + WHATSAPP_PHONE + '?text=' + encodeURIComponent(text);
+    sharing=true;
+    sync();
     try {
       const file = buildHandoffFile(sim);
-      const message = ['Olá Carlos, gostaria de avançar com o pedido de financiamento.', '', ...quoteLines(sim), ''].join('\n');
-      chatLink.href = 'https://wa.me/' + WHATSAPP_PHONE + '?text=' + encodeURIComponent(message);
-      lastHandoff = {key:packageKey(sim), file};
-      sync();
-      if (allFiles().length) {
-        const files = canShareFiles([file]) ? [file] : [
-          new File([simulationPDF(sim)], pdfName, {type:'application/pdf'}), ...allFiles()
-        ];
-        if (canShareFiles(files)) {
-          shareFiles(files, message);
-        } else {
-          say('Este navegador exige envio manual. Guarde o ZIP abaixo, abra a conversa e anexe o ZIP antes de enviar.');
-        }
-        return;
-      }
-      say('Se precisar, pode voltar a guardar o ficheiro ou abrir apenas a conversa abaixo.');
-      saveFile(file);
-      // Keep navigation inside the original user gesture, including on iOS.
+      lastHandoff = {key,file};
+      chatLink.href = chat(message);
+      say('A guardar os documentos…');
+      const link = await CredicarrosPrivado.enviar(file);
+      if (version !== dialogVersion || !sheet.open || !lastHandoff || lastHandoff.key !== key || !$('documentsStorageConsent').checked) return;
+      chatLink.href = chat(message + '\n\nDocumentos do pedido (acesso privado durante 7 dias):\n' + link);
+      lastHandoff.uploaded=true;
+      say('Pedido preparado. Se o WhatsApp não abrir, toque em «Abrir conversa com o Carlos».');
       chatLink.click();
     } catch {
-      say('Não foi possível concluir este passo. Verifique os anexos e tente novamente.');
-    }
+      if (version===dialogVersion) say('Não foi possível confirmar o envio dos documentos. Tente novamente ou guarde o ficheiro e anexe-o na conversa com o Carlos.');
+    } finally {sharing=false;sync();}
   });
   function openDocuments(event) {
     if (sheet.open || sharing) return;
@@ -376,7 +367,7 @@
     dialogVersion += 1;
     filesByCategory.forEach((_,id)=>{filesByCategory.set(id,[]);renderFiles(id);});
     lastHandoff=null;
-    nameInput.value='';phoneInput.value='';idConsent.checked=false;idAlternative.checked=false;say('');
+    $('documentsStorageConsent').checked=false;nameInput.value='';phoneInput.value='';idConsent.checked=false;idAlternative.checked=false;say('');
     document.body.classList.remove('sheet-open');sync();(documentOpener.closest('[hidden]') ? opener : documentOpener).focus({preventScroll:true});
   });
   [nameInput,phoneInput].forEach(input=>input.addEventListener('input',()=>{lastHandoff=null;say('');sync();}));
