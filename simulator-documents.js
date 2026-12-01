@@ -7,7 +7,6 @@
   const sheet = $('documentsSheet');
   const opener = $('contactOpen');
   const nameInput = $('documentsName');
-  // Share the simulation PDF and original attachments directly; ZIP is optional.
   const phoneField = document.createElement('div');
   phoneField.className = 'field documents-name';
   const phoneLabel = document.createElement('label');
@@ -21,7 +20,11 @@
   nameInput.closest('.field').after(phoneField);
   nameInput.closest('.field').querySelector('label').textContent = 'Nome';
   const contactReady = () => Boolean(nameInput.value.trim() && normalizePhone(phoneInput.value.trim()).length >= 9 && $('consentimentoWhatsApp').checked && getInterestVehicle()?.name);
-  let prepared = null, savedPackage = false;
+  const pdfName = 'CREDICARROS-simulacao.pdf';
+  const zipName = 'CREDICARROS-pedido-completo.zip';
+  const attachmentBytes = new WeakMap();
+  const chatLink = $('documentsChatLink');
+  let lastHandoff = null;
   const feedback = $('documentsFeedback');
   const share = $('documentsShare');
   const download = $('documentsDownload');
@@ -84,7 +87,7 @@
       '',
       ...(idAlternative.checked && !filesByCategory.get('identity').length ? ['Identidade: a confirmar presencialmente com o consultor.',''] : []),
       'Documentos selecionados:',
-      ...categories.filter(([id]) => filesByCategory.get(id).length).flatMap(([id,label]) => [label + ': ' + filesByCategory.get(id).length, ...filesByCategory.get(id).map(f => '  - ' + clean(f.name))]),
+      ...categories.filter(([id]) => filesByCategory.get(id).length).flatMap(([id,label]) => [label + ': ' + filesByCategory.get(id).length, ...(linkMode === 'pdf' ? filesByCategory.get(id).map(f => '  - ' + clean(f.name)) : [])]),
       ...(allFiles().length ? [] : ['Sem anexos selecionados.']),
       '',
       'A proposta final confirma todas as condições do financiamento.'
@@ -115,7 +118,7 @@
     if (row || !rows.length) rows.push(row);
     return rows;
   }
-  function buildPDF(sim) {
+  function simulationPDF(sim) {
     const vehicle = getInterestVehicle();
     const lines = quoteLines(sim, 'pdf').flatMap(wrapLine);
     const objects = [
@@ -151,7 +154,7 @@
     objects.forEach((obj,i) => { offsets.push(pdf.length); pdf += (i+1) + ' 0 obj\n' + obj + '\nendobj\n'; });
     const xref = pdf.length;
     pdf += 'xref\n0 ' + offsets.length + '\n0000000000 65535 f \n' + offsets.slice(1).map(n => String(n).padStart(10,'0') + ' 00000 n \n').join('') + 'trailer\n<< /Size ' + offsets.length + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n';
-    return new File([pdf], 'CREDICARROS-simulacao.pdf', {type:'application/pdf'});
+    return pdf;
   }
 
   function packageKey(sim) {
@@ -177,18 +180,32 @@
     const status = $('documentsIdentityStatus');
     status.textContent = identity ? (idConsent.checked ? 'Documento de identificação selecionado.' : 'Confirme a autorização para partilhar a cópia.') : (idAlternative.checked ? 'Identificação pendente de verificação presencial.' : 'Anexe o documento de identificação ou escolha a verificação presencial.');
     status.dataset.ready = String(identityReady());
-    if (prepared && prepared.key !== packageKey(sim)) { prepared = null; savedPackage = false; }
-    const valid = sim.valida && identityReady() && contactReady() && !sharing;
-    share.disabled = !valid;
-    download.hidden = !prepared;
-    download.disabled = !valid || !prepared;
-    download.textContent = 'Guardar ZIP no dispositivo';
-    packageBtn.disabled = !valid;
-    whatsApp.disabled = !valid || !savedPackage;
-    const count = allFiles().length;
+    const files = allFiles();
+    const count = files.length;
+    const valid = sheet.open && sim.valida && identityReady() && contactReady();
+    const reading = files.some(file => !attachmentBytes.has(file));
+    const failed = files.some(file => attachmentBytes.get(file) === null);
+    const ready = valid && !reading && !failed && !sharing;
+    whatsApp.disabled = !ready;
+    whatsApp.textContent = reading ? 'A preparar anexos…' : count
+      ? 'Guardar PDF e anexos e abrir WhatsApp do Carlos'
+      : 'Guardar PDF e abrir WhatsApp do Carlos';
+    $('documentsInstructions').textContent = failed
+      ? 'Não foi possível ler um dos anexos. Retire-o e volte a selecioná-lo.'
+      : count
+        ? 'O PDF e todos os anexos ficam num único ZIP. Na conversa com o Carlos, escolha «Documento» e anexe o ZIP guardado antes de enviar.'
+        : 'Na conversa com o Carlos, escolha «Documento» e anexe o PDF guardado antes de enviar.';
+    if (lastHandoff && (!valid || lastHandoff.key !== packageKey(sim))) lastHandoff = null;
+    $('documentsRecovery').hidden = !lastHandoff;
+    if (!lastHandoff) chatLink.removeAttribute('href');
+    download.disabled = !ready;
+    download.textContent = count ? 'Voltar a guardar o ZIP' : 'Voltar a guardar o PDF';
     $('documentsCounter').textContent = count + (count===1?' ficheiro selecionado':' ficheiros selecionados') + (count?' · '+sizeLabel(totalBytes()):'');
-    share.textContent = sharing ? 'A processar…' : 'Partilhar PDF' + (count ? ' + ' + count + (count===1?' anexo':' anexos') : ' da simulação') + ' (sem ZIP)';
-    packageBtn.textContent = prepared ? (canShareFiles([prepared.file]) ? 'Partilhar ZIP (opcional)' : 'Guardar ZIP (opcional)') : 'Preparar ZIP (opcional)';
+    $('documentsOtherOptions').hidden = typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function';
+    share.disabled = !valid || sharing;
+    share.textContent = count ? 'Partilhar PDF e anexos noutra aplicação' : 'Partilhar PDF noutra aplicação';
+    packageBtn.hidden = !count;
+    packageBtn.disabled = !ready;
   }
   function renderFiles(id) {
     const list = views.get(id);
@@ -204,7 +221,7 @@
       remove.addEventListener('click',() => {
         filesByCategory.set(id,filesByCategory.get(id).filter(x=>x!==f));
         if(id==='identity') idConsent.checked=false;
-        prepared = null; savedPackage = false; renderFiles(id); say(''); sync();
+        lastHandoff = null; renderFiles(id); say(''); sync();
       });
       row.append(text,remove); list.append(row);
     }
@@ -217,9 +234,17 @@
       if (f.size > maxFile || totalBytes()+f.size > maxTotal || allFiles().length >= maxCount) {errors.push(f.name+': excede os limites de tamanho ou quantidade.');continue;}
       if (allFiles().some(x=>x.name===f.name&&x.size===f.size&&x.lastModified===f.lastModified)) {errors.push(f.name+': já selecionado.');continue;}
       target.push(f);
+      // Read once on selection so saving and opening WhatsApp can use the same tap.
+      f.arrayBuffer().then(buffer => {
+        attachmentBytes.set(f, new Uint8Array(buffer));
+      }).catch(() => {
+        attachmentBytes.set(f, null);
+      }).finally(() => {
+        if (filesByCategory.get(id).includes(f)) sync();
+      });
       if(id==='identity') idConsent.checked=false;
     }
-    prepared = null; savedPackage = false; renderFiles(id); say(errors.join(' ')); sync();
+    lastHandoff = null; renderFiles(id); say(errors.join(' ')); sync();
   }
   for (const [id,label,description] of categories) {
     const item=document.createElement('section'); item.className='documents-item';
@@ -252,78 +277,73 @@
     a.href = url; a.download = file.name; document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
-  function savePrepared() {
-    if (!prepared) return;
-    saveFile(prepared.file);
-    savedPackage = true; sync();
-    say('Pedido completo preparado para guardar. Confirme a gravação do ZIP e anexe esse único ficheiro no WhatsApp do consultor. O site não envia anexos automaticamente.');
-  }
-  async function preparePackage(sim) {
-    const version = dialogVersion;
-    const key = packageKey(sim);
-    const selected = categories.flatMap(([id]) => filesByCategory.get(id).map((file,index) => ({id, file, index:index+1})));
-    const pdf = buildPDF(sim);
-    sharing = true; sync(); say('A reunir os dados, a simulação e os documentos neste dispositivo…');
-    try {
-      const entries = [{name:pdf.name, bytes:new Uint8Array(await pdf.arrayBuffer())}];
-      for (const {id,file,index} of selected) {
+  function buildHandoffFile(sim) {
+    const pdf = simulationPDF(sim);
+    if (!allFiles().length) return new File([pdf], pdfName, {type:'application/pdf'});
+    const entries = [{name:pdfName, bytes:new TextEncoder().encode(pdf)}];
+    for (const [category, files] of filesByCategory) {
+      files.forEach((file, index) => {
         const name = file.name.replace(/[\u0000-\u001f\u007f<>:"/\\|?*]/g,'_').slice(0,120) || 'documento';
-        entries.push({name:'documentos/'+id+'/'+index+'-'+name, bytes:new Uint8Array(await file.arrayBuffer())});
-      }
-      const zip = new File([window.CredicarrosArchive.build(entries)], 'CREDICARROS-pedido-completo.zip', {type:'application/zip'});
-      if (!sheet.open || version !== dialogVersion) return;
-      if (!current().valida || key !== packageKey(current())) {say('Os dados mudaram. Prepare novamente o pedido completo.');return;}
-      prepared = {key, file:zip}; savedPackage = false;
-      say('Pedido completo pronto: PDF com identificação, contactos, dados da viatura, simulação e '+selected.length+' documento(s) original(is). '+(canShareFiles([zip])?'Toque em Partilhar ZIP, escolha WhatsApp e confirme o envio ao consultor.':'Toque em Guardar ZIP e anexe-o na conversa do consultor.'));
-    } catch (e) {
-      if (sheet.open && version === dialogVersion) say('Não foi possível preparar o ficheiro completo. Verifique os anexos e tente novamente. Nenhum documento foi enviado.');
-    } finally {sharing=false;sync();}
+        const bytes = attachmentBytes.get(file);
+        if (!bytes) throw new Error('Anexo indisponível');
+        entries.push({name:'documentos/'+category+'/'+(index+1)+'-'+name, bytes});
+      });
+    }
+    return new File([window.CredicarrosArchive.build(entries)], zipName, {type:'application/zip'});
   }
-  async function shareFiles(files, isZip) {
+  async function shareFiles(files) {
     const version = dialogVersion;
     if (!canShareFiles(files)) {
-      say(isZip ? 'O navegador não permite partilhar o ZIP diretamente. Guarde-o e anexe-o na conversa.' : 'Este navegador não permite partilhar todos estes ficheiros em conjunto. Pode anexar os documentos manualmente ou usar o ZIP opcional abaixo.');
+      say('Esta opção de partilha está indisponível. Use o botão para guardar o ficheiro e abrir o WhatsApp do Carlos.');
       return;
     }
     sharing=true;sync();say('');
     try {
-      // Invoke the system share sheet directly within the button tap.
       await navigator.share({files});
-      if (sheet.open && version === dialogVersion) say(isZip
-        ? 'Partilha entregue à aplicação escolhida. Confirme o destinatário e que o ZIP foi efetivamente enviado no WhatsApp.'
-        : 'Partilha entregue à aplicação escolhida. Confirme o destinatário e que os '+files.length+' ficheiro(s) (PDF e anexos) aparecem no WhatsApp antes de enviar. Se faltar algum, anexe-o manualmente ou use o ZIP opcional.');
+      if (sheet.open && version === dialogVersion) say('Confirme os ficheiros e o destinatário na aplicação que escolheu.');
     } catch (e) {
-      if (sheet.open && version === dialogVersion) say(e.name==='AbortError'?'Partilha cancelada. Os documentos continuam selecionados.':'Não foi possível partilhar estes ficheiros. Use os anexos manuais ou o ZIP opcional.');
+      if (sheet.open && version === dialogVersion) say(e.name==='AbortError'?'Partilha cancelada. Os documentos continuam selecionados.':'Não foi possível partilhar. Pode guardar o ficheiro e abrir o WhatsApp do Carlos.');
     } finally {sharing=false;sync();}
   }
-  share.addEventListener('click',async ()=>{
-    const sim=checkedSimulation();if(!sim||sharing)return;
-    const files=[buildPDF(sim),...allFiles()];
-    await shareFiles(files,false);
+  share.addEventListener('click', () => {
+    const sim = checkedSimulation();
+    if (!sim || sharing) return;
+    const pdf = new File([simulationPDF(sim)], pdfName, {type:'application/pdf'});
+    shareFiles([pdf, ...allFiles()]);
   });
-  packageBtn.addEventListener('click', async () => {
-    const sim = checkedSimulation();if (!sim || sharing) return;
-    if (!prepared || prepared.key !== packageKey(sim)) {prepared=null;savedPackage=false;await preparePackage(sim);return;}
-    if (!canShareFiles([prepared.file])) {savePrepared();return;}
-    await shareFiles([prepared.file],true);
+  packageBtn.addEventListener('click', () => {
+    const sim = checkedSimulation();
+    if (!sim || packageBtn.disabled) return;
+    try { shareFiles([buildHandoffFile(sim)]); }
+    catch { say('Não foi possível reunir os ficheiros. Volte a selecionar os anexos.'); }
   });
   download.addEventListener('click', () => {
-    const sim=checkedSimulation();
-    if (!sim || sharing || !prepared || prepared.key !== packageKey(sim)) return;
-    savePrepared();
+    const sim = checkedSimulation();
+    if (sim && lastHandoff && lastHandoff.key === packageKey(sim)) saveFile(lastHandoff.file);
   });
-  whatsApp.addEventListener('click',()=>{
-    const sim=checkedSimulation();
-    if(!sim || !savedPackage || !prepared || prepared.key !== packageKey(sim))return;
-    const message=['Olá Carlos, gostaria de avançar com o pedido de financiamento.', '', ...quoteLines(sim), '', 'Vou anexar nesta conversa o ficheiro CREDICARROS-pedido-completo.zip.'].join('\n');
-    window.open('https://wa.me/'+WHATSAPP_PHONE+'?text='+encodeURIComponent(message),'_blank','noopener,noreferrer');
-    say('O WhatsApp abriu apenas a conversa. Anexe o ZIP que guardou antes de enviar o pedido.');
+  whatsApp.addEventListener('click', () => {
+    const sim = checkedSimulation();
+    if (!sim || whatsApp.disabled) return;
+    try {
+      const file = buildHandoffFile(sim);
+      const message = ['Olá Carlos, gostaria de avançar com o pedido de financiamento.', '', ...quoteLines(sim), '', 'Ficheiro a anexar: ' + file.name].join('\n');
+      chatLink.href = 'https://wa.me/' + WHATSAPP_PHONE + '?text=' + encodeURIComponent(message);
+      lastHandoff = {key:packageKey(sim), file};
+      sync();
+      say('Se precisar, pode voltar a guardar o ficheiro ou abrir apenas a conversa abaixo.');
+      saveFile(file);
+      // Keep navigation inside the original user gesture, including on iOS.
+      chatLink.click();
+    } catch {
+      say('Não foi possível concluir este passo. Verifique os anexos e tente novamente.');
+    }
   });
   function openDocuments(event) {
     if (sheet.open || sharing) return;
     documentOpener = event?.currentTarget || opener;
     dialogVersion += 1;
-    prepared=null; savedPackage=false;
+    lastHandoff=null;
+    $('documentsOtherOptions').open = false;
     nameInput.value = $('clienteNome').value.trim().slice(0,100);
     phoneInput.value = $('clienteTelefone').value.trim().slice(0,32);
     say(''); sheet.showModal(); sheet.scrollTop=0; document.body.classList.add('sheet-open'); sync();
@@ -344,13 +364,13 @@
   sheet.addEventListener('close',()=>{
     dialogVersion += 1;
     filesByCategory.forEach((_,id)=>{filesByCategory.set(id,[]);renderFiles(id);});
-    prepared=null;savedPackage=false;
+    lastHandoff=null;
     nameInput.value='';phoneInput.value='';idConsent.checked=false;idAlternative.checked=false;say('');
     document.body.classList.remove('sheet-open');sync();(documentOpener.closest('[hidden]') ? opener : documentOpener).focus({preventScroll:true});
   });
-  [nameInput,phoneInput].forEach(input=>input.addEventListener('input',()=>{prepared=null;savedPackage=false;say('');sync();}));
-  idConsent.addEventListener('change',()=>{prepared=null;savedPackage=false;sync();});
-  idAlternative.addEventListener('change',()=>{prepared=null;savedPackage=false;sync();});
+  [nameInput,phoneInput].forEach(input=>input.addEventListener('input',()=>{lastHandoff=null;say('');sync();}));
+  idConsent.addEventListener('change',()=>{lastHandoff=null;say('');sync();});
+  idAlternative.addEventListener('change',()=>{lastHandoff=null;say('');sync();});
   refresh.addEventListener('click',()=>{$('refreshBtn').click();sync();});
   const updates=new MutationObserver(sync);
   for(const id of ['prestacaoResumo','quoteStatus'])updates.observe($(id),{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['data-state']});

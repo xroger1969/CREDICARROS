@@ -81,3 +81,6 @@ body.sheet-open .mobile-dock{display:none!important}
 .contact-choices .documents-secondary{width:100%;margin:0;min-height:56px;font-size:15px}
 .contact-choices-hint{margin:0 0 2px;color:#526b88;font-size:12px;line-height:1.5;text-align:center}
 @media(max-width:819px){.simulation-action{min-height:76px}.mobile-dock .dock-btn{flex:1;min-width:0;white-space:normal}}
+
+.documents-chat-link{display:grid;place-items:center;text-align:center;text-decoration:none}
+#documentsOtherOptions{margin-top:14px}

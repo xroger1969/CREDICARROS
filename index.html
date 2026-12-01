@@ -25,12 +25,12 @@
   <meta name="twitter:description" content="Simulação indicativa de financiamento automóvel." />
   <meta name="twitter:image" content="https://xroger1969.github.io/CREDICARROS/credicarros-social.png" />
   <link rel="stylesheet" href="./simulator-ui.css?v=20261130-vehicle" />
-  <link rel="stylesheet" href="./simulator-documents.css?v=20261130-botao-unico" />
+  <link rel="stylesheet" href="./simulator-documents.css?v=20261201-whatsapp" />
   <link rel="stylesheet" href="./simulator-eletrigo.css?v=20261130-1" />
   <script src="./simulator-core.js?v=20261130-contacto-financiamento" defer></script>
   <script src="./simulator-ui.js?v=20261130-eletrigo-contacto" defer></script>
   <script src="./simulator-package.js?v=20261129v2" defer></script>
-  <script src="./simulator-documents.js?v=20261130-contacto-financiamento" defer></script>
+  <script src="./simulator-documents.js?v=20261201-whatsapp" defer></script>
 </head>
 <body>
   <div class="page">
@@ -131,7 +131,7 @@
   </dialog>
   <dialog class="contact-sheet documents-sheet" id="documentsSheet" aria-labelledby="documentsTitle">
     <div class="sheet-header"><div><p class="documents-kicker">PEDIDO DE FINANCIAMENTO</p><h2 id="documentsTitle">Documentos do financiamento</h2></div><button class="close-btn" id="documentsClose" type="button" aria-label="Fechar documentos">×</button></div>
-    <p class="sheet-intro">Reúna todos os dados e documentos num único pedido, sem necessidade de ZIP. A identificação do titular é obrigatória para o processo de financiamento. Anexe o documento de identificação ou escolha a verificação presencial com o consultor. Os restantes documentos podem ser completados mais tarde.</p>
+    <p class="sheet-intro">Anexe o documento de identificação ou escolha a verificação presencial com o Carlos. Pode juntar os restantes documentos agora ou entregá-los mais tarde.</p>
     <div class="documents-quote"><small>SIMULAÇÃO ATUAL</small><strong id="documentsPayment">—</strong><p id="documentsQuoteInfo" role="status">Faça uma simulação antes de partilhar.</p><button class="documents-secondary" type="button" id="documentsRefresh" hidden>Atualizar simulação</button></div>
     <div class="field documents-name"><label for="documentsName">Nome</label><input id="documentsName" type="text" autocomplete="name" maxlength="100" placeholder="O seu nome" /></div>
     <div class="documents-list" id="documentsList"></div>
@@ -141,14 +141,20 @@
     <p id="documentsIdentityStatus" class="documents-identity-status" role="status" aria-live="polite"></p>
     <div class="documents-counter" id="documentsCounter" aria-live="polite">0 ficheiros selecionados</div>
     <p class="documents-feedback" id="documentsFeedback" role="status" aria-live="polite"></p>
-    <p class="documents-note documents-privacy"><strong>Privacidade:</strong> os ficheiros são selecionados no seu dispositivo e não são enviados nem guardados neste site. Só serão partilhados quando escolher e confirmar o destinatário na aplicação de partilha. Confirme que é o consultor pretendido. O PDF da simulação e os documentos originais são partilhados diretamente, sem ZIP. Pode criar um ZIP opcional. Fechar esta janela limpa a seleção.</p>
-    <button class="primary-btn documents-share" id="documentsShare" type="button" disabled>Partilhar pedido de financiamento</button>
-    <div id="documentsFallback" class="documents-fallback">
-      <p class="documents-note">Alternativa opcional: se a partilha direta não funcionar, reúna o PDF e os documentos num ZIP. A ligação para a conversa do WhatsApp só envia texto; confirme sempre todos os anexos antes de enviar. O ZIP não é encriptado; elimine a cópia local quando deixar de precisar dela.</p>
-      <button class="documents-secondary documents-package" id="documentsPackage" type="button" disabled>Preparar ZIP (opcional)</button>
-      <button class="documents-secondary" id="documentsDownload" type="button" hidden disabled>Guardar ZIP no dispositivo</button>
-      <button class="documents-secondary" id="documentsWhatsApp" type="button" disabled>Abrir conversa para anexar o ZIP manualmente</button>
+    <p class="documents-note documents-privacy">Os documentos são preparados no seu dispositivo. O ZIP fica guardado sem encriptação. Pode eliminá-lo após o envio. Fechar este formulário limpa a seleção.</p>
+    <p class="documents-note" id="documentsInstructions">Na conversa com o Carlos, escolha «Documento» e anexe o PDF guardado antes de enviar.</p>
+    <button class="primary-btn documents-share" id="documentsWhatsApp" type="button" aria-describedby="documentsInstructions" disabled>Guardar PDF e abrir WhatsApp do Carlos</button>
+    <div id="documentsRecovery" class="documents-fallback" hidden>
+      <button class="documents-secondary" id="documentsDownload" type="button">Voltar a guardar o ficheiro</button>
+      <a class="documents-secondary documents-chat-link" id="documentsChatLink" target="_blank" rel="noopener noreferrer">Abrir apenas a conversa com o Carlos</a>
     </div>
+    <details class="extra-details" id="documentsOtherOptions" hidden>
+      <summary>Outras opções de partilha</summary>
+      <div class="documents-fallback">
+        <button class="documents-secondary" id="documentsShare" type="button" disabled>Partilhar PDF e anexos noutra aplicação</button>
+        <button class="documents-secondary" id="documentsPackage" type="button" disabled>Partilhar o ZIP noutra aplicação</button>
+      </div>
+    </details>
   </dialog>
   <noscript><p>Ative o JavaScript no navegador para utilizar o simulador.</p></noscript>
 </body>
