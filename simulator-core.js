@@ -383,8 +383,8 @@ const API_BASE = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.ho
         ...(vehicle.mileage !== null ? ['Quilometragem: ' + vehicle.mileage.toLocaleString('pt-PT') + ' km'] : []),
         ...(vehicle.fuel ? ['Combustível: ' + vehicle.fuel] : []),
         ...(vehicle.price !== null ? ['Preço no catálogo: ' + formatEUR(vehicle.price)] : []),
-        ...(vehicle.id ? ['Referência: ' + vehicle.id] : []),
-        ...(vehicle.url ? [linkMode === 'pdf' ? 'Anúncio original: abrir ligação' : 'Anúncio original: ' + vehicle.url] : [])
+        ...(vehicle.id && !vehicle.id.startsWith('SAM') ? ['Referência: ' + vehicle.id] : []),
+        ...(vehicle.url && !vehicle.id?.startsWith('SAM') ? [linkMode === 'pdf' ? 'Anúncio original: abrir ligação' : 'Anúncio original: ' + vehicle.url] : [])
       ];
     }
 
@@ -413,7 +413,7 @@ const API_BASE = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.ho
         vehicle.price !== null ? formatEUR(vehicle.price) : ''
       ].filter(Boolean).join(' · ');
       const link = document.getElementById('catalogueVehicleLink');
-      if (vehicle.url) { link.href = vehicle.url; link.hidden = false; }
+      if (vehicle.url && !vehicle.id?.startsWith('SAM')) { link.href = vehicle.url; link.hidden = false; }
       document.getElementById('catalogueVehicle').hidden = false;
     }
 

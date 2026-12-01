@@ -188,18 +188,18 @@
     const ready = valid && !reading && !failed && !sharing;
     whatsApp.disabled = !ready;
     whatsApp.textContent = reading ? 'A preparar anexos…' : count
-      ? 'Guardar PDF e anexos e abrir WhatsApp do Carlos'
+      ? 'Partilhar pedido com documentos'
       : 'Guardar PDF e abrir WhatsApp do Carlos';
     $('documentsInstructions').textContent = failed
       ? 'Não foi possível ler um dos anexos. Retire-o e volte a selecioná-lo.'
       : count
-        ? 'O PDF e todos os anexos ficam num único ZIP. Na conversa com o Carlos, escolha «Documento» e anexe o ZIP guardado antes de enviar.'
+        ? 'Escolha WhatsApp e depois Carlos (+351 918 404 101). Confirme o ficheiro na pré-visualização antes de enviar. O resumo segue também dentro do PDF.'
         : 'Na conversa com o Carlos, escolha «Documento» e anexe o PDF guardado antes de enviar.';
     if (lastHandoff && (!valid || lastHandoff.key !== packageKey(sim))) lastHandoff = null;
     $('documentsRecovery').hidden = !lastHandoff;
     if (!lastHandoff) chatLink.removeAttribute('href');
     download.disabled = !ready;
-    download.textContent = count ? 'Voltar a guardar o ZIP' : 'Voltar a guardar o PDF';
+    download.textContent = count ? 'Guardar ZIP com todos os documentos' : 'Voltar a guardar o PDF';
     $('documentsCounter').textContent = count + (count===1?' ficheiro selecionado':' ficheiros selecionados') + (count?' · '+sizeLabel(totalBytes()):'');
     $('documentsOtherOptions').hidden = typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function';
     share.disabled = !valid || sharing;
@@ -291,7 +291,7 @@
     }
     return new File([window.CredicarrosArchive.build(entries)], zipName, {type:'application/zip'});
   }
-  async function shareFiles(files) {
+  async function shareFiles(files, text = '') {
     const version = dialogVersion;
     if (!canShareFiles(files)) {
       say('Esta opção de partilha está indisponível. Use o botão para guardar o ficheiro e abrir o WhatsApp do Carlos.');
@@ -299,7 +299,7 @@
     }
     sharing=true;sync();say('');
     try {
-      await navigator.share({files});
+      await navigator.share(text ? {files, text} : {files});
       if (sheet.open && version === dialogVersion) say('Confirme os ficheiros e o destinatário na aplicação que escolheu.');
     } catch (e) {
       if (sheet.open && version === dialogVersion) say(e.name==='AbortError'?'Partilha cancelada. Os documentos continuam selecionados.':'Não foi possível partilhar. Pode guardar o ficheiro e abrir o WhatsApp do Carlos.');
@@ -326,10 +326,21 @@
     if (!sim || whatsApp.disabled) return;
     try {
       const file = buildHandoffFile(sim);
-      const message = ['Olá Carlos, gostaria de avançar com o pedido de financiamento.', '', ...quoteLines(sim), '', 'Ficheiro a anexar: ' + file.name].join('\n');
+      const message = ['Olá Carlos, gostaria de avançar com o pedido de financiamento.', '', ...quoteLines(sim), ''].join('\n');
       chatLink.href = 'https://wa.me/' + WHATSAPP_PHONE + '?text=' + encodeURIComponent(message);
       lastHandoff = {key:packageKey(sim), file};
       sync();
+      if (allFiles().length) {
+        const files = canShareFiles([file]) ? [file] : [
+          new File([simulationPDF(sim)], pdfName, {type:'application/pdf'}), ...allFiles()
+        ];
+        if (canShareFiles(files)) {
+          shareFiles(files, message);
+        } else {
+          say('Este navegador exige envio manual. Guarde o ZIP abaixo, abra a conversa e anexe o ZIP antes de enviar.');
+        }
+        return;
+      }
       say('Se precisar, pode voltar a guardar o ficheiro ou abrir apenas a conversa abaixo.');
       saveFile(file);
       // Keep navigation inside the original user gesture, including on iOS.
