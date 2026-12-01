@@ -20,7 +20,8 @@ formPedido.addEventListener('submit',async event=>{
     link.download=namePedido.endsWith('.zip')?'CREDICARROS-pedido-completo.zip':'CREDICARROS-simulacao.pdf';
     link.hidden=false;
     formPedido.hidden=true;
-    estadoPedido.textContent='O pedido está pronto a descarregar.';
+    estadoPedido.textContent='Confirme a descarga se o Safari pedir. No iPhone, procure o ficheiro na pasta Descargas da app Ficheiros.';
+    link.textContent='Descarregar ' + link.download;
     link.click();
   } catch(e) { estadoPedido.textContent=e.message || 'Tente novamente.'; }
   finally { senha.value=''; button.disabled=false; }

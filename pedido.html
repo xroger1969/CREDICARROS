@@ -1,5 +1,22 @@
 <!doctype html>
-<html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://ciyycnjxteqpphgbkneg.supabase.co; base-uri 'none'; form-action 'none'"><title>Pedido de financiamento · AutoValorPT</title><link rel="stylesheet" href="./simulator-ui.css"><script defer src="./documentos-privados.js"></script><script defer src="./pedido.js"></script></head>
-<body><main class="card"><h1>Documentos do pedido</h1><p>Entre com a sua conta de consultor AutoValorPT. O pedido fica disponível durante sete dias.</p>
-<form id="acesso" method="post"><div class="field"><label for="email">E-mail do consultor</label><input id="email" type="email" autocomplete="username" required></div><div class="field"><label for="senha">Palavra-passe</label><input id="senha" type="password" autocomplete="current-password" required></div><button class="primary-btn" id="obter">Abrir pedido</button></form>
-<p role="status" id="estado"></p><a id="ficheiro" hidden>Descarregar documentos</a></main></body></html>
+<html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://ciyycnjxteqpphgbkneg.supabase.co; base-uri 'none'; form-action 'none'"><title>Pedido de financiamento · AutoValorPT</title><link rel="stylesheet" href="./simulator-ui.css"><link rel="stylesheet" href="./pedido.css"><script defer src="./documentos-privados.js"></script><script defer src="./pedido.js?v=20261201-descargas"></script></head>
+<body>
+  <main class="pedido">
+    <h1>Documentos do pedido</h1>
+    <p>Entre com a sua conta de consultor AutoValorPT. A ligação fica disponível durante sete dias.</p>
+    <form id="acesso" method="post">
+      <div class="field">
+        <label for="email">E-mail do consultor</label>
+        <input id="email" type="email" autocomplete="username" required>
+      </div>
+      <div class="field">
+        <label for="senha">Palavra-passe</label>
+        <input id="senha" type="password" autocomplete="current-password" required>
+      </div>
+      <button class="primary-btn" id="obter">Abrir pedido</button>
+    </form>
+    <p role="status" id="estado"></p>
+    <a id="ficheiro" hidden>Descarregar documentos</a>
+  </main>
+</body>
+</html>
