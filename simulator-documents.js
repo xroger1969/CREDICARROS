@@ -31,13 +31,17 @@
   const whatsApp = $('documentsWhatsApp');
   const refresh = $('documentsRefresh');
   const idConsent = $('documentsIdConsent');
-  const identityReady = () => !filesByCategory.get('identity').length || idConsent.checked;
+  const identitySelected = () => filesByCategory.get('identity').length > 0;
+  const identityReady = () => identitySelected() && idConsent.checked;
+  const identityRequirement = () => !identitySelected()
+    ? 'Anexe um documento de identificação para avançar com o financiamento.'
+    : !idConsent.checked ? 'Confirme a autorização para partilhar a cópia do documento de identificação.' : '';
   const maxFile = 10 * 1024 * 1024;
   const maxTotal = 25 * 1024 * 1024;
   const maxCount = 20;
   const allowed = /\.(pdf|jpe?g|png|heic|heif)$/i;
   const categories = [
-    ['identity','Documento de identificação','Cartão de Cidadão ou documento equivalente. Pode entregá-lo mais tarde.'],
+    ['identity','Documento de identificação','Obrigatório para o pedido de financiamento. Cartão de Cidadão ou documento equivalente.'],
     ['iban','Comprovativo de IBAN','Documento bancário que identifique o titular.'],
     ['income','Comprovativos de rendimentos','Os três últimos recibos de vencimento, ou equivalente.'],
     ['tax','Última declaração de IRS','Ou comprovativo/código de validação, quando aplicável.'],
@@ -167,11 +171,11 @@
     const vehicle = getInterestVehicle();
     $('documentsQuoteInfo').textContent = sim.valida ? (vehicle ? vehicle.name + ' · ' : 'Viatura por indicar · ') + context(sim) + ' · TAEG ' + sim.quote.display.taeg : 'Faça ou atualize a simulação antes de partilhar.';
     refresh.hidden = sim.valida || $('refreshBtn').disabled || !$('pvp').value.trim();
-    const identity = filesByCategory.get('identity').length > 0;
+    const identity = identitySelected();
     $('documentsIdConsentWrap').hidden = !identity;
     if (!identity) idConsent.checked = false;
     const status = $('documentsIdentityStatus');
-    status.textContent = identity && !idConsent.checked ? 'Confirme a autorização para partilhar a cópia ou retire o documento para continuar.' : '';
+    status.textContent = identityRequirement();
     status.hidden = !status.textContent;
     const files = allFiles();
     const count = files.length;
@@ -191,7 +195,7 @@
     download.textContent = count ? 'Guardar ZIP com todos os documentos' : 'Voltar a guardar o PDF';
     $('documentsCounter').textContent = count + (count===1?' ficheiro selecionado':' ficheiros selecionados') + (count?' · '+sizeLabel(totalBytes()):'');
     $('documentsOtherOptions').hidden = typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function';
-    share.disabled = !valid || sharing;
+    share.disabled = !ready;
     share.textContent = count ? 'Partilhar PDF e anexos noutra aplicação' : 'Partilhar PDF noutra aplicação';
     packageBtn.hidden = !count;
     packageBtn.disabled = !ready;
@@ -252,11 +256,11 @@
     const list=document.createElement('ul'); list.className='documents-files'; views.set(id,list);
     item.append(head,list); $('documentsList').append(item);
   }
-  function checkedSimulation(requireConsent=true) {
+  function checkedSimulation() {
     const sim=current();
     if (!sim.valida) {say('A simulação expirou. Atualize os valores antes de continuar.');sync();return null;}
-    if (requireConsent && !contactReady()) {say('Confirme a viatura de interesse, os contactos e a autorização de contacto.');sync();return null;}
-    if (requireConsent && !identityReady()) {say('Autorize a cópia do documento de identificação ou retire esse anexo para continuar.');sync();return null;}
+    if (!contactReady()) {say('Confirme a viatura de interesse, os contactos e a autorização de contacto.');sync();return null;}
+    if (!identityReady()) {say(identityRequirement());sync();return null;}
     return sim;
   }
   function saveFile(file) {
@@ -267,7 +271,6 @@
   }
   function buildHandoffFile(sim) {
     const pdf = simulationPDF(sim);
-    if (!allFiles().length) return new File([pdf], pdfName, {type:'application/pdf'});
     const entries = [{name:pdfName, bytes:new TextEncoder().encode(pdf)}];
     for (const [category, files] of filesByCategory) {
       files.forEach((file, index) => {
@@ -295,7 +298,7 @@
   }
   share.addEventListener('click', () => {
     const sim = checkedSimulation();
-    if (!sim || sharing) return;
+    if (!sim || share.disabled) return;
     const pdf = new File([simulationPDF(sim)], pdfName, {type:'application/pdf'});
     shareFiles([pdf, ...allFiles()]);
   });

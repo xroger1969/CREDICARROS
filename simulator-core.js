@@ -394,12 +394,57 @@ const API_BASE = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.ho
         ...(vehicle.mileage !== null ? ['Quilometragem: ' + vehicle.mileage.toLocaleString('pt-PT') + ' km'] : []),
         ...(vehicle.fuel ? ['Combustível: ' + vehicle.fuel] : []),
         ...(vehicle.price !== null ? ['Preço no catálogo: ' + formatEUR(vehicle.price)] : []),
+        ...(!vehicle.manual && vehicle.id === selectedCatalogueVehicle?.id && selectedCataloguePriceNote ? [selectedCataloguePriceNote + ' ' + PRICE_NOTE_FINANCE] : []),
         ...(vehicle.id && !vehicle.id.startsWith('SAM') ? ['Referência: ' + vehicle.id] : []),
         ...(canShowListingLink(vehicle) ? [linkMode === 'pdf' ? 'Anúncio original: abrir ligação' : 'Anúncio original: ' + vehicle.url] : [])
       ];
     }
 
     const selectedCatalogueVehicle = catalogueVehicleFromParams(new URLSearchParams(window.location.search));
+    const CATALOGUE_PRICE_NOTE_ENDPOINT = 'https://autovalorpt-assistente.vercel.app/api/stock?integration=catalogue-price-note';
+    const PRICE_NOTE_FALLBACK = 'Confirme se há despesas administrativas.';
+    const PRICE_NOTE_FINANCE = 'Estas despesas não estão incluídas no montante simulado.';
+    let selectedCataloguePriceNote;
+
+    function findCataloguePriceNote(payload, id) {
+      if (payload?.id !== id) return undefined;
+      const note = payload.priceNote;
+      if (note === null) return null;
+      if (typeof note !== 'string' || note.length > 280 || /[\u0000-\u001f\u007f<>]/.test(note)) return undefined;
+      return note.trim() || null;
+    }
+
+    function renderCataloguePriceNote(note) {
+      for (const id of ['catalogueVehiclePriceNote', 'contactVehiclePriceNote', 'documentsVehiclePriceNote']) {
+        const element = document.getElementById(id);
+        if (!element) continue;
+        element.textContent = note === null ? '' : note ? note + ' ' + PRICE_NOTE_FINANCE : PRICE_NOTE_FALLBACK;
+        element.hidden = note === null;
+      }
+    }
+
+    async function loadCataloguePriceNote() {
+      const vehicle = selectedCatalogueVehicle;
+      // Do not infer expenses from URL parameters, or query the catalogue for generic/manual simulations.
+      if (!vehicle?.id || !vehicle.url) return;
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 6000);
+      try {
+        const response = await fetch(CATALOGUE_PRICE_NOTE_ENDPOINT + '&id=' + encodeURIComponent(vehicle.id), {
+          credentials: 'omit', headers: { Accept: 'application/json' }, signal: controller.signal,
+        });
+        if (!response.ok) throw new Error('Catálogo indisponível');
+        const note = findCataloguePriceNote(await response.json(), vehicle.id);
+        if (!controller.signal.aborted) {
+          selectedCataloguePriceNote = note;
+          renderCataloguePriceNote(note);
+        }
+      } catch {
+        renderCataloguePriceNote(undefined);
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
 
     function getInterestVehicle() {
       if (selectedCatalogueVehicle) return selectedCatalogueVehicle;
@@ -629,6 +674,7 @@ const API_BASE = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.ho
     }
     prefillFromCatalogue();
     renderCatalogueVehicle();
+    void loadCataloguePriceNote();
     renderInputs();
     syncLeadButton();
     loadConfiguration();
