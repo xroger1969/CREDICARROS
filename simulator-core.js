@@ -346,7 +346,9 @@ const API_BASE = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.ho
 
     // Only public vehicle metadata is carried from the catalogue. It is context, not a verified credit decision.
     function catalogueVehicleFromParams(params) {
-      if (params.get('utm_source') !== 'autovalorpt-app') return null;
+      const source = params.get('utm_source');
+      const fromPortal = source === 'eletrigo-portal' || (!source && params.get('tema') === 'eletrigo');
+      if (!fromPortal && source !== 'autovalorpt-app') return null;
       const clean = (key, max) => {
         const value = params.get(key);
         return typeof value === 'string' && value.length <= max && !/[\u0000-\u001f\u007f<>]/.test(value)
@@ -358,21 +360,30 @@ const API_BASE = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.ho
         const value = Number(raw);
         return Number.isFinite(value) && value >= min && value <= max && (!integer || Number.isInteger(value)) ? value : null;
       };
-      const id = clean('viatura_ref', 40);
+      const ref = clean('viatura_ref', 80);
+      const id = /^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(ref) ? ref : '';
       const stand = /^ID[A-Za-z0-9]{5,30}$/.test(id);
       const other = /^SAM[a-f0-9]{32}$/.test(id);
       const title = clean('viatura', 500);
-      if ((!stand && !other) || !title) return null;
+      if (!title || (!fromPortal && !stand && !other)) return null;
       const brand = clean('marca', 100);
       const candidate = clean('anuncio', 2048);
       const standMatch = /^https:\/\/(?:www\.)?standvirtual\.com\/carros\/anuncio\/[A-Za-z0-9%._~-]+-(ID[A-Za-z0-9]{5,30})\.html$/.exec(candidate);
       const otherMatch = /^https:\/\/www\.samucar\.pt\/viaturas\/[a-z0-9]+(?:-[a-z0-9]+)*-([a-f0-9]{6})$/.exec(candidate);
-      const url = stand && standMatch?.[1] === id || other && otherMatch?.[1] === id.slice(-6) ? candidate : '';
+      const portalMatch = /^https:\/\/(?:www\.)?eletrigo\.pt\/\?viatura=([A-Za-z0-9_-]+)$/.exec(candidate);
+      const matchingListing = fromPortal
+        ? Boolean(id && portalMatch?.[1] === id)
+        : (stand && standMatch?.[1] === id) || (other && otherMatch?.[1] === id.slice(-6));
+      const url = matchingListing ? candidate : '';
       const name = brand && !title.toLocaleLowerCase('pt-PT').startsWith(brand.toLocaleLowerCase('pt-PT'))
         ? brand + ' ' + title : title;
-      return Object.freeze({ id, title, brand, name, url,
+      return Object.freeze({ id, title, brand, name, url, catalogue: fromPortal ? 'EletriGO' : 'AutoValorPT',
         year: numeric('ano', 1900, ANO_ATUAL + 1), mileage: numeric('km', 0, 3000000),
         price: numeric('pvp', 1, 10000000, false), fuel: clean('combustivel', 100) });
+    }
+
+    function canShowListingLink(vehicle) {
+      return Boolean(vehicle.url) && (vehicle.catalogue === 'EletriGO' || !vehicle.id?.startsWith('SAM'));
     }
 
     function catalogueVehicleLines(vehicle, linkMode = 'url') {
@@ -384,7 +395,7 @@ const API_BASE = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.ho
         ...(vehicle.fuel ? ['Combustível: ' + vehicle.fuel] : []),
         ...(vehicle.price !== null ? ['Preço no catálogo: ' + formatEUR(vehicle.price)] : []),
         ...(vehicle.id && !vehicle.id.startsWith('SAM') ? ['Referência: ' + vehicle.id] : []),
-        ...(vehicle.url && !vehicle.id?.startsWith('SAM') ? [linkMode === 'pdf' ? 'Anúncio original: abrir ligação' : 'Anúncio original: ' + vehicle.url] : [])
+        ...(canShowListingLink(vehicle) ? [linkMode === 'pdf' ? 'Anúncio original: abrir ligação' : 'Anúncio original: ' + vehicle.url] : [])
       ];
     }
 
@@ -399,21 +410,25 @@ const API_BASE = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.ho
 
     function renderCatalogueVehicle() {
       const field = document.getElementById('interestVehicleField');
+      const input = document.getElementById('interestVehicle');
       const summary = document.getElementById('contactVehicleSummary');
       if (field) field.hidden = Boolean(selectedCatalogueVehicle);
+      if (input) input.disabled = Boolean(selectedCatalogueVehicle);
       if (summary) {
         summary.hidden = !selectedCatalogueVehicle;
         summary.textContent = selectedCatalogueVehicle ? 'Viatura de interesse: ' + selectedCatalogueVehicle.name : '';
       }
       if (!selectedCatalogueVehicle) return;
       const vehicle = selectedCatalogueVehicle;
+      const catalogue = document.getElementById('catalogueVehicleSource');
+      if (catalogue) catalogue.textContent = vehicle.catalogue;
       document.getElementById('catalogueVehicleName').textContent = vehicle.name;
       document.getElementById('catalogueVehicleDetails').textContent = [
         vehicle.year, vehicle.mileage !== null ? vehicle.mileage.toLocaleString('pt-PT') + ' km' : '', vehicle.fuel,
         vehicle.price !== null ? formatEUR(vehicle.price) : ''
       ].filter(Boolean).join(' · ');
       const link = document.getElementById('catalogueVehicleLink');
-      if (vehicle.url && !vehicle.id?.startsWith('SAM')) { link.href = vehicle.url; link.hidden = false; }
+      if (canShowListingLink(vehicle)) { link.href = vehicle.url; link.hidden = false; }
       document.getElementById('catalogueVehicle').hidden = false;
     }
 
